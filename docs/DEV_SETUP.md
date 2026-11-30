@@ -30,6 +30,7 @@ Status: ✅ done · ⬜ not yet
 | 13 | Supabase MFA | A second factor on the account that controls the database | #1 |
 | 14 | Netlify account via GitHub login | Hosting; inherits GitHub 2FA | #1 |
 | 15 | Scaffold Next.js app | The app itself: TypeScript, ESLint, Tailwind, App Router | #3 |
+| 16 | Supabase CLI, link, push first migration | Schema as versioned code (ADR-010) | #5, #8 |
 
 ---
 
@@ -237,7 +238,32 @@ npm run dev
 - **Telemetry disabled:** Next.js collects anonymous usage data by default. `npx next telemetry disable` turns it off (data minimization, applied to the tooling too).
 - **Dev server exposure:** `npm run dev` also listens on the local network (`Network: http://192.168.56.1:3000`). That's acceptable on a trusted home network with fake seed data; avoid running it on public Wi-Fi.
 - **Known warning:** `eslint@9.39.5` is deprecated, but it's pinned by `eslint-config-next`. Dependabot will flag the upgrade when Next.js ships one.
+- **Commit:** `gitleaks git --staged -v` reported **no leaks found** on the staged files (~252 KB). Committed and pushed as `fd0758f` (19 files), signed.
+- **`AGENTS.md`:** added by `create-next-app`. It holds instructions for AI coding tools working in the repo. Kept.
 - **Skipped:** the "new major version of npm" notice. Upgrading the package manager mid-setup adds risk for no benefit right now.
+
+## Step 16 — Supabase CLI and first migration ✅
+```powershell
+npm install supabase --save-dev
+npx supabase init
+npx supabase telemetry disable
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
+```
+- **Installed as a project dev dependency** (not globally), so the CLI version is pinned in `package-lock.json` and is the same on any machine. `npm audit`: 0 vulnerabilities.
+- **`supabase init`** created `supabase/config.jsonc` and `supabase/.gitignore`, which already ignores `.temp`, `.branches` and local env/key files.
+- **Telemetry disabled**, same reasoning as Next.js.
+- **`supabase login`** uses a browser approval plus a one-time verification code and stores a personal access token on this machine. That token has full access to the Supabase account, so it's treated like a password: revoke it at Account → Access Tokens if the laptop is lost.
+- **`supabase link`** connects this folder to the remote project using the project ref (the ID in the dashboard URL, not a secret). This CLI version linked using the login token and didn't ask for the database password.
+- **`--remote`:** this CLI version targets a *local* Docker database by default. `--remote` makes `db push` target the linked cloud project.
+- **`--dry-run` first** lists exactly which migrations will run before anything changes. Then `db push` applies them.
+- **Migration:** `supabase/migrations/20261130224500_initial_schema.sql`. Explained in [DATA_MODEL.md](DATA_MODEL.md).
+- **Result:** dry run listed exactly the one expected migration; `db push --remote` applied it. Table Editor shows `bookings`, `profiles`, `sessions`.
+- **Verified in the SQL Editor** (read-only queries):
+  - `select tablename, rowsecurity from pg_tables where schemaname = 'public';` → **RLS true** on all three tables
+  - `select grantee, table_name, privilege_type from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon','authenticated');` → **0 rows**: the public API roles have no table access
 
 ---
 
@@ -245,6 +271,8 @@ npm run dev
 | Problem | Cause | Fix |
 |---|---|---|
 | `ssh-keygen` failed: `Saving key ... failed: No such file or directory` | `C:\Users\toyma\.ssh` didn't exist yet, and ssh-keygen doesn't create it | Created it first with `New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh"`, then re-ran ssh-keygen |
+| `gitleaks dir . -v` reported **4 leaks** after scaffolding | All 4 were in `.next/`, the Next.js dev build cache: auto-generated, local-only encryption and preview-mode keys. `.next/` is in `.gitignore`, so they're never committed | Triaged as false positives for the repo. Switched to scanning only what Git will commit: `gitleaks git --staged -v` after `git add`. Lesson: scan the commit, not the whole working folder, and triage each finding before dismissing it |
+| `npx supabase db push --dry-run` failed: `connect ECONNREFUSED 127.0.0.1:54322`, "Make sure Docker is running" | This CLI version defaults to a local Docker database, and there's no local stack (Docker isn't used in this project) | Added `--remote` to target the linked cloud project |
 | `git config --global --list` showed `user.email=PASTE_NOREPLY_EMAIL_HERE` | The placeholder was pasted without being replaced | Re-ran `git config --global user.email` with the real noreply address from github.com/settings/emails. Lesson: always verify config with `--list` |
 
 ## Recovery

@@ -18,11 +18,11 @@ Status: ⬜ not started · 🟨 in progress · ✅ done (with evidence link)
 | 1 | MFA on all admin/dev accounts | ASVS V2 · CSF PR.AA | 0 | 🟨 | GitHub: authenticator app (TOTP), no SMS. Supabase and Netlify: GitHub SSO (inherit GitHub 2FA). Pending: Stripe, business Gmail (trainer-owned) |
 | 2 | No secrets in repo; push protection + gitleaks | ASVS V14 · CSF PR.DS | 0 | 🟨 | `.gitignore` blocks `.env*`; gitleaks scan clean before first commit; commits SSH-signed and Verified. Push protection pending: free only on public repos, so turn it on at launch ([DEV_SETUP](docs/DEV_SETUP.md)) |
 | 3 | Dependency scanning (Dependabot, npm audit) | OWASP Top 10: Vulnerable Components · CSF ID.RA | 0 | 🟨 | Dependency graph, Dependabot alerts and security updates on. Initial `npm audit` after scaffolding: 0 vulnerabilities. Next: `npm audit` in CI ([DEV_SETUP](docs/DEV_SETUP.md)) |
-| 4 | Threat model documented | CSF ID.RA | 1 | ⬜ | |
-| 5 | Data minimization (no health data in v1) | ASVS V8 · CSF PR.DS | 1 | ⬜ | |
+| 4 | Threat model documented | CSF ID.RA | 1 | 🟨 | STRIDE model in [THREAT_MODEL.md](docs/THREAT_MODEL.md); review at the end of each phase |
+| 5 | Data minimization (no health data in v1) | ASVS V8 · CSF PR.DS | 1 | 🟨 | Schema stores no health, payment, address or DOB data; see "Not stored" in [DATA_MODEL.md](docs/DATA_MODEL.md) |
 | 6 | Auth with CAPTCHA, trainer MFA required | ASVS V2 · CSF PR.AA | 2 | ⬜ | |
 | 7 | Roles stored server-side (not user-editable metadata) | ASVS V4 | 2 | ⬜ | |
-| 8 | RLS on every table; cross-tenant test passes | ASVS V4 · OWASP Top 10: Broken Access Control | 3 | ⬜ | |
+| 8 | RLS on every table; cross-tenant test passes | ASVS V4 · OWASP Top 10: Broken Access Control | 3 | 🟨 | RLS enabled on all tables at creation, deny by default (ADR-011). Verified 2026-11-30: RLS true on all 3 tables; 0 grants to anon/authenticated ([DATA_MODEL.md](docs/DATA_MODEL.md)). Policies and the cross-account test come in Phase 3 |
 | 9 | Server-side input validation | ASVS V5 · OWASP Top 10: Injection | 4 | ⬜ | |
 | 10 | Atomic seat-limit booking (race test) | ASVS V11 (business logic) | 4 | ⬜ | |
 | 11 | Audit log of sensitive actions | ASVS V7 · CSF DE.CM | 5 | ⬜ | |

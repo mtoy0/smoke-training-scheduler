@@ -27,6 +27,7 @@ A secure scheduling and client-management web app for an MMA / fitness trainer, 
 ## Docs
 - [Build log](docs/BUILD_LOG.md)
 - [Dev environment setup](docs/DEV_SETUP.md)
+- [Data model](docs/DATA_MODEL.md)
 - [Decisions (ADRs)](docs/DECISIONS.md)
 - [Threat model](docs/THREAT_MODEL.md)
 - [Security controls](SECURITY.md)

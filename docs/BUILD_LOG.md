@@ -42,8 +42,10 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - Placeholder text was saved as the Git email; caught it with `git config --global --list` and fixed it before committing
 - `npm` blocked by the PowerShell execution policy; fixed with `RemoteSigned` for the current user only
 - `create-next-app` won't run in a non-empty folder; moved the docs aside, scaffolded, then restored them
+- gitleaks flagged 4 "secrets" after scaffolding. All were throwaway dev keys in the ignored `.next/` build cache. Triaged as false positives and switched to scanning staged changes only (`gitleaks git --staged`), which came back clean
 
 **Learned**
+- Scan what will actually be committed, and triage every scanner finding instead of trusting or dismissing it blindly
 - Git author name/email is just a public label, not proof; commit signing provides the proof
 - Use a GitHub noreply email so a personal email isn't exposed in public commit history
 - Secret scanning and push protection are free only on public repos; gitleaks covers the gap while the repo is private
@@ -54,6 +56,30 @@ One entry per work session: what was done, problems hit, what was learned. This 
 **Next**
 - With the trainer: business Gmail (his account, delegated access) and Stripe (his account). Log ADR-009 (account ownership)
 - Phase 1: Supabase schema, RLS policies, and connecting the app with environment variables
+
+---
+
+## 2026-11-30 — Phase 1: Data model
+**Done**
+- Designed the v1 schema: `profiles`, `sessions`, `bookings` ([DATA_MODEL.md](DATA_MODEL.md))
+- Wrote the first migration with RLS enabled on every table and no API grants (deny by default, ADR-011)
+- Decided to manage the schema as versioned migrations with the Supabase CLI (ADR-010)
+- Drafted ADR-009: the trainer owns the business Gmail and Stripe accounts
+- Installed the Supabase CLI as a dev dependency, linked the project, dry-ran then pushed the first migration
+- Noted the trainer mostly uses Cash App; recorded payment options under ADR-007
+
+**Problems / fixes**
+- `db push --dry-run` tried to reach a local Docker database (`ECONNREFUSED 127.0.0.1:54322`); this CLI version defaults to local, so added `--remote`
+
+**Security check result**
+- SQL Editor: RLS **true** on `bookings`, `profiles`, `sessions`; **0 grants** to `anon`/`authenticated`. Deny-by-default confirmed (controls #5 and #8 🟨)
+
+**Learned**
+- Schema-as-code makes the security posture reviewable: RLS and grants are visible in the migration diff
+- Verify security settings with a query rather than trusting the dashboard UI
+
+**Next**
+- Phase 2: sign-up/login, profile auto-created on signup with role forced to `client`, trainer MFA
 
 ---
 

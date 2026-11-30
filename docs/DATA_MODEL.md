@@ -1,0 +1,87 @@
+# Data Model
+
+The database schema for v1, why each piece exists, and what is deliberately **not** stored. The source of truth is the SQL in [`supabase/migrations/`](../supabase/migrations/); this page explains it.
+
+## Tables
+
+```
+auth.users (Supabase Auth: email, password hash, MFA)
+    │ 1:1
+    ▼
+profiles ──< bookings >── sessions
+ (client,      (a seat)    (private or
+  trainer,                  group slot)
+  operator)
+```
+
+### `profiles`
+One row per signed-up user, linked 1:1 to `auth.users`.
+
+| Column | Type | Why |
+|---|---|---|
+| `id` | uuid, FK → `auth.users` | Same ID as the login account. Deleting the account deletes the profile (`on delete cascade`) |
+| `full_name` | text, 1–100 chars | So the trainer knows who's booked |
+| `phone` | text, optional, format-checked | For future text reminders; optional because it's sensitive contact info |
+| `role` | `client` / `trainer` / `operator` | Drives authorization. **Server-side only**; never taken from user-editable signup metadata (control #7) |
+| `created_at` | timestamptz | Record keeping |
+
+### `sessions`
+A slot on the trainer's calendar.
+
+| Column | Type | Why |
+|---|---|---|
+| `title` | text, 1–100 chars | e.g. "MMA Fundamentals" |
+| `kind` | `private` / `group` | The two session types the trainer runs |
+| `starts_at`, `ends_at` | timestamptz | Stored in UTC, displayed in Central time. A check ensures `ends_at > starts_at` |
+| `capacity` | 1–50 | Seat limit. A check forces **private = 1 seat** |
+| `status` | `scheduled` / `cancelled` | Sessions are cancelled, not deleted, so booking history stays consistent |
+| `created_by` | FK → `profiles` | Who created it (accountability) |
+
+### `bookings`
+A client's seat in a session.
+
+| Column | Type | Why |
+|---|---|---|
+| `session_id` | FK → `sessions` | `on delete restrict`: a session with bookings can't be deleted by accident |
+| `client_id` | FK → `profiles` | Whose seat it is |
+| `status` | `booked` / `cancelled` / `attended` / `no_show` | Covers check-in and no-shows |
+| `cancelled_at` | timestamptz | Must be set **if and only if** status is `cancelled` (check constraint) |
+
+A **partial unique index** allows only one active (non-cancelled) booking per client per session, so double-booking is blocked by the database itself, not just the UI.
+
+## Security built into the schema
+
+- **Deny by default.** Row Level Security is enabled on all three tables with **no policies yet**, so nothing can be read or written through the API until Phase 3 adds explicit policies (control #8).
+- **No API grants yet.** The Data API doesn't auto-expose new tables, and the migration also revokes table access from the `anon` and `authenticated` roles. Two independent layers must both allow access.
+- **Constraints as input validation.** Length limits, phone format, time order and seat rules are enforced in the database, so bad data is rejected even if the UI is bypassed (supports control #9).
+- **Roles server-side** (control #7): see `profiles.role`.
+
+## Verifying the lock-down
+Run in the Supabase SQL Editor (both are read-only):
+```sql
+-- 1. RLS must be on for every table
+select tablename, rowsecurity as rls_enabled
+from pg_tables where schemaname = 'public';
+
+-- 2. The public API roles must have no grants until Phase 3
+select grantee, table_name, privilege_type
+from information_schema.role_table_grants
+where table_schema = 'public' and grantee in ('anon', 'authenticated');
+```
+**Result on 2026-11-30:** query 1 returned `true` for `bookings`, `profiles`, `sessions`; query 2 returned **0 rows**.
+
+## Not stored (data minimization, control #5)
+
+| Data | Why not |
+|---|---|
+| Health, injuries, medical notes | Sensitive and not needed to book a session. Big breach impact for no business value |
+| Payment card or bank details | Stripe holds payments (ADR-007); the app never touches card data |
+| Home address, date of birth | Not needed to schedule training |
+| Email (in `profiles`) | Already in `auth.users`; not duplicated |
+
+## Later phases
+- **Phase 2:** profile auto-created on signup, with role forced to `client`
+- **Phase 3:** RLS policies and API grants; cross-account access test
+- **Phase 4:** atomic, row-locked booking function enforcing `capacity` (control #10)
+- **Phase 5:** audit log table (control #11)
+- **Later:** session packs, reminders, retention cleanup of past bookings (ADR-008)

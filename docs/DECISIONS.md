@@ -45,3 +45,19 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - **Payment records:** kept in Stripe for tax and disputes; the accountant sets the retention period.
   - **In the app:** past bookings keep only the date and session type for stats; other details are cleared.
 - **Consequences:** Data minimization and retention (NIST CSF PR.DS). Each booking receipt is fully gone about 30 days after its session.
+
+## ADR-009: Business accounts are owned by the trainer (proposed — confirm with the trainer)
+- **Context:** The business Gmail holds client signup records, and Stripe holds payments, payouts and tax information. Mason runs the app as a paid service.
+- **Decision:** The business Gmail and Stripe accounts are created in the trainer's name and owned by him. Mason gets access to the Gmail through **Gmail delegation** (no shared password) and limited access to Stripe as a team member. Infrastructure accounts (GitHub, Supabase, Netlify) are run by Mason as operator.
+- **Consequences:** The trainer keeps control of his business data and money if the arrangement ends. No password sharing. Access can be revoked per person. Requires the trainer to be present for setup.
+
+## ADR-010: Database schema as versioned migrations (Supabase CLI)
+- **Context:** Schema changes can be made by clicking in the Supabase dashboard, but those changes leave no history and can't be reviewed or reproduced.
+- **Decision:** Every schema change is a SQL file in `supabase/migrations/`, committed to Git and applied with `npx supabase db push`. The Supabase CLI is a project dev dependency.
+- **Consequences:** The schema is reviewable, reproducible and versioned with the code. Security settings such as RLS live in code, so they show up in diffs. Dashboard edits to the schema should be avoided.
+
+## ADR-011: Deny-by-default database access
+- **Context:** Supabase's Data API is public by design; the anon key ships to every browser. A table without RLS is readable by anyone.
+- **Decision:** Every table enables RLS in the same migration that creates it, with no policies until access is designed. API roles get no grants by default (auto-expose off, plus an explicit `revoke`). Access is added table by table, with policies and grants together.
+- **Consequences:** A forgotten policy fails closed (feature broken) instead of open (data leaked). Slightly more work per table.
+
