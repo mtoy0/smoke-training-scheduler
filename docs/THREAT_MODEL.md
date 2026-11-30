@@ -1,0 +1,27 @@
+# Threat Model (STRIDE)
+
+## Assets
+- Client contact info (name, phone, email)
+- Schedule and booking data
+- Trainer and operator accounts
+- API keys and database credentials
+- Trainer's business Gmail (holds signup receipts) and Stripe account
+
+## Trust boundaries
+Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ GitHub ⇄ Host
+
+## Threats and mitigations
+| STRIDE | Threat | Mitigation | Control # |
+|---|---|---|---|
+| Spoofing | Credential stuffing on login | CAPTCHA, rate limits, trainer MFA | 6, 13 |
+| Tampering | Client edits their role in user metadata | Roles stored server-side only | 7 |
+| Tampering | Booking past seat limit via concurrent requests | Locked Postgres function | 10 |
+| Repudiation | "I never cancelled that" | Audit log of booking changes | 11 |
+| Info disclosure | Client A reads Client B's data through the API | RLS on every table, cross-account test | 8 |
+| Info disclosure | Leaked service_role key | Never in browser or repo; push protection | 2 |
+| Denial of service | Bot spams bookings | Rate limiting, CAPTCHA | 13 |
+| Elevation of privilege | Client reaches /admin | Server-side role checks + RLS | 7, 8 |
+| Info disclosure | Business Gmail compromised, exposing client receipts | Separate account, MFA, minimum data in receipts, booking receipts purged | 19, 20 |
+| Denial of service | App or database outage loses the record of who paid or booked | Stripe + email receipts kept outside the app | 18 |
+
+_Review after every phase; add new threats as features are added._

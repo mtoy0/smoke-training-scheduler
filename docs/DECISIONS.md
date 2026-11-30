@@ -1,0 +1,47 @@
+# Architecture Decision Records
+
+Format: Context → Decision → Consequences. Add a new ADR for every meaningful choice.
+
+## ADR-001: Build a custom app instead of using Square/Cal.com
+- **Context:** Trainer schedules private and group sessions in a notes app. Off-the-shelf tools exist.
+- **Decision:** Build a custom app.
+- **Consequences:** More work and maintenance, but full control over group seat limits and session packs, and it serves as a security portfolio project.
+
+## ADR-002: Web app (PWA) instead of a native mobile app
+- **Context:** Trainer needs the dashboard on his phone; clients need to book from any device.
+- **Decision:** Responsive Next.js web app, installable to the home screen as a PWA.
+- **Consequences:** One codebase, no App Store review or fees. No native push notifications in v1 (texts later).
+
+## ADR-003: Supabase for database and auth
+- **Context:** Need Postgres, auth with MFA, and row-level access control on a free tier.
+- **Decision:** Supabase.
+- **Consequences:** Authorization lives in RLS policies (testable, enforced server-side). Free projects pause after about a week of inactivity, and the free tier has no point-in-time restore, so weekly backups are required.
+
+## ADR-004: Host on Netlify or Cloudflare Pages, not Vercel Hobby
+- **Context:** Vercel's free Hobby plan is for non-commercial use, and this is a paid client project.
+- **Decision:** Use a free host that allows commercial use.
+- **Consequences:** Small differences in Next.js feature support; verify during Phase 0.
+
+## ADR-005: Separate operator (security) role
+- **Context:** The developer monitors security; the trainer runs the business.
+- **Decision:** Three roles: client, trainer, operator. The operator reads audit and infrastructure logs; the trainer manages business data.
+- **Consequences:** Least privilege and separation of duties, documented in SECURITY.md.
+
+## ADR-006: _(missing — decided in an earlier chat; fill in)_
+
+## ADR-007: Out-of-band receipts through Stripe and email
+- **Context:** If the app or database goes down, the trainer still needs a record of who signed up, booked and paid. The Supabase free tier has no point-in-time restore.
+- **Decision:** Keep records outside the app as well as inside it.
+  - **Payments:** Stripe handles them. Stripe keeps its own payment record and emails receipts automatically.
+  - **Signups and bookings:** the app emails a confirmation to the client and a copy to the trainer's separate business Gmail. Subjects follow `[Signup] Jordan R. – 2026-11-30` and `[Booking] 2026-12-01 MMA Fundamentals – Jordan R.`
+  - Each receipt carries an ID that matches the database record, so the two can be reconciled.
+- **Consequences:** Resilience control (NIST CSF RC.RP). Receipts show who signed up and paid, but not the full schedule or session-pack balances; a one-click CSV export from the dashboard covers those. Emails carry only name, session and date (no phone numbers or anything sensitive). The business Gmail now holds client records, so it requires MFA and must not be the trainer's personal account.
+
+## ADR-008: Data retention — delete booking data after the session
+- **Context:** Booking details aren't needed once a session has happened. Keeping them only adds exposure.
+- **Decision:**
+  - **Booking receipts:** deleted after the session date. A Gmail filter labels `[Booking]` emails `smoke-bookings`. A daily Apps Script (`purgePastBookingReceipts`, about 2 AM) trashes past-dated ones, and Gmail purges trash after 30 days.
+  - **Signup receipts:** kept as the client record.
+  - **Payment records:** kept in Stripe for tax and disputes; the accountant sets the retention period.
+  - **In the app:** past bookings keep only the date and session type for stats; other details are cleared.
+- **Consequences:** Data minimization and retention (NIST CSF PR.DS). Each booking receipt is fully gone about 30 days after its session.

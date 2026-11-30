@@ -1,0 +1,37 @@
+# Security
+
+## Reporting
+Found an issue? Email the maintainer instead of opening a public issue.
+
+## Roles (least privilege)
+| Role | Can do | Cannot do |
+|---|---|---|
+| Client | Book/cancel own sessions, view own bookings and profile | See other clients, edit sessions |
+| Trainer | Manage sessions, rosters, clients, check-ins | View audit log internals, change roles, access secrets |
+| Operator (security) | Read audit log, monitor logs/alerts, manage infra | Use the app's service key from the browser |
+
+## Controls tracker
+Status: ⬜ not started · 🟨 in progress · ✅ done (with evidence link)
+
+| # | Control | Standard | Phase | Status | Evidence |
+|---|---|---|---|---|---|
+| 1 | MFA on all admin/dev accounts | ASVS V2 · CSF PR.AA | 0 | ⬜ | |
+| 2 | No secrets in repo; push protection + gitleaks | ASVS V14 · CSF PR.DS | 0 | ⬜ | |
+| 3 | Dependency scanning (Dependabot, npm audit) | OWASP Top 10: Vulnerable Components · CSF ID.RA | 0 | ⬜ | |
+| 4 | Threat model documented | CSF ID.RA | 1 | ⬜ | |
+| 5 | Data minimization (no health data in v1) | ASVS V8 · CSF PR.DS | 1 | ⬜ | |
+| 6 | Auth with CAPTCHA, trainer MFA required | ASVS V2 · CSF PR.AA | 2 | ⬜ | |
+| 7 | Roles stored server-side (not user-editable metadata) | ASVS V4 | 2 | ⬜ | |
+| 8 | RLS on every table; cross-tenant test passes | ASVS V4 · OWASP Top 10: Broken Access Control | 3 | ⬜ | |
+| 9 | Server-side input validation | ASVS V5 · OWASP Top 10: Injection | 4 | ⬜ | |
+| 10 | Atomic seat-limit booking (race test) | ASVS V11 (business logic) | 4 | ⬜ | |
+| 11 | Audit log of sensitive actions | ASVS V7 · CSF DE.CM | 5 | ⬜ | |
+| 12 | Security headers (CSP, HSTS, frame-ancestors) | ASVS V14 · OWASP Top 10: Misconfiguration | 6 | ⬜ | |
+| 13 | Rate limiting on login/booking | ASVS V2/V11 | 6 | ⬜ | |
+| 14 | Error monitoring + uptime alerts | CSF DE.CM | 6 | ⬜ | |
+| 15 | Weekly backups + tested restore | CSF RC.RP | 6 | ⬜ | |
+| 16 | OWASP ZAP baseline scan, findings fixed | CSF ID.RA | 6 | ⬜ | |
+| 17 | Incident response one-pager | CSF RS.MA | 7 | ⬜ | |
+| 18 | Out-of-band receipts (Stripe + business Gmail, IDs match DB) — ADR-007 | CSF RC.RP | 5 | ⬜ | |
+| 19 | Data retention: booking receipts auto-purged after session; past bookings stripped to date + type — ADR-008 | ASVS V8 · CSF PR.DS | 5 | ⬜ | |
+| 20 | Business Gmail: separate account, MFA on | ASVS V2 · CSF PR.AA | 0 | ⬜ | |
