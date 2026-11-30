@@ -31,11 +31,17 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - gitleaks scan clean; first commit `f0dc2fa` signed and **Verified** by GitHub
 - Created private repo `mtoy0/smoke-training-scheduler` and pushed it
 - Turned on Dependency graph, Dependabot alerts, security updates and malware alerts
+- Confirmed GitHub 2FA is on with an authenticator app (no SMS)
+- Installed Node.js LTS (v26.13.1); set PowerShell execution policy to RemoteSigned for the current user
+- Created Supabase (org The Smoke Training, project `smoke-training-scheduler`) and Netlify accounts through GitHub SSO; verified the Data API doesn't auto-expose new tables
+- Scaffolded the Next.js 16 app (TypeScript, ESLint, Tailwind); `npm audit` found 0 vulnerabilities; telemetry disabled
 - Full commands and reasoning in [DEV_SETUP.md](DEV_SETUP.md)
 
 **Problems / fixes**
 - `ssh-keygen` couldn't save the key because `~\.ssh` didn't exist; created the folder and re-ran it
 - Placeholder text was saved as the Git email; caught it with `git config --global --list` and fixed it before committing
+- `npm` blocked by the PowerShell execution policy; fixed with `RemoteSigned` for the current user only
+- `create-next-app` won't run in a non-empty folder; moved the docs aside, scaffolded, then restored them
 
 **Learned**
 - Git author name/email is just a public label, not proof; commit signing provides the proof
@@ -43,10 +49,11 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - Secret scanning and push protection are free only on public repos; gitleaks covers the gap while the repo is private
 
 **Security check result**
-- Control #2 🟨 (push protection waits for public launch), control #3 🟨 (`npm audit` waits for the app)
+- Control #1 🟨 (GitHub done; other accounts next), control #2 🟨 (push protection waits for public launch), control #3 🟨 (`npm audit` waits for the app)
 
 **Next**
-- MFA on the remaining accounts (Supabase, Netlify, Stripe, business Gmail), then create the Next.js + Supabase project
+- With the trainer: business Gmail (his account, delegated access) and Stripe (his account). Log ADR-009 (account ownership)
+- Phase 1: Supabase schema, RLS policies, and connecting the app with environment variables
 
 ---
 
