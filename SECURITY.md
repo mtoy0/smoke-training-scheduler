@@ -16,8 +16,8 @@ Status: ⬜ not started · 🟨 in progress · ✅ done (with evidence link)
 | # | Control | Standard | Phase | Status | Evidence |
 |---|---|---|---|---|---|
 | 1 | MFA on all admin/dev accounts | ASVS V2 · CSF PR.AA | 0 | ⬜ | |
-| 2 | No secrets in repo; push protection + gitleaks | ASVS V14 · CSF PR.DS | 0 | ⬜ | |
-| 3 | Dependency scanning (Dependabot, npm audit) | OWASP Top 10: Vulnerable Components · CSF ID.RA | 0 | ⬜ | |
+| 2 | No secrets in repo; push protection + gitleaks | ASVS V14 · CSF PR.DS | 0 | 🟨 | `.gitignore` blocks `.env*`; gitleaks scan clean before first commit; commits SSH-signed and Verified. Push protection pending: free only on public repos, so turn it on at launch ([DEV_SETUP](docs/DEV_SETUP.md)) |
+| 3 | Dependency scanning (Dependabot, npm audit) | OWASP Top 10: Vulnerable Components · CSF ID.RA | 0 | 🟨 | Dependency graph, Dependabot alerts and security updates on. `npm audit` in CI once the Next.js app exists ([DEV_SETUP](docs/DEV_SETUP.md)) |
 | 4 | Threat model documented | CSF ID.RA | 1 | ⬜ | |
 | 5 | Data minimization (no health data in v1) | ASVS V8 · CSF PR.DS | 1 | ⬜ | |
 | 6 | Auth with CAPTCHA, trainer MFA required | ASVS V2 · CSF PR.AA | 2 | ⬜ | |

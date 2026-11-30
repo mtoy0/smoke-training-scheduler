@@ -26,18 +26,27 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ## 2026-11-30 — Phase 0: Dev environment (in progress)
 **Done**
-- Generated an ed25519 SSH key for commit signing (details in [DEV_SETUP.md](DEV_SETUP.md))
+- Installed Git, GitHub CLI and gitleaks; set Git identity to the GitHub noreply email with email privacy and push blocking on
+- Set up SSH commit signing with a dedicated ed25519 key (Windows ssh-agent), and uploaded it to GitHub as a signing key
+- gitleaks scan clean; first commit `f0dc2fa` signed and **Verified** by GitHub
+- Created private repo `mtoy0/smoke-training-scheduler` and pushed it
+- Turned on Dependency graph, Dependabot alerts, security updates and malware alerts
+- Full commands and reasoning in [DEV_SETUP.md](DEV_SETUP.md)
 
 **Problems / fixes**
 - `ssh-keygen` couldn't save the key because `~\.ssh` didn't exist; created the folder and re-ran it
+- Placeholder text was saved as the Git email; caught it with `git config --global --list` and fixed it before committing
 
 **Learned**
 - Git author name/email is just a public label, not proof; commit signing provides the proof
 - Use a GitHub noreply email so a personal email isn't exposed in public commit history
 - Secret scanning and push protection are free only on public repos; gitleaks covers the gap while the repo is private
 
+**Security check result**
+- Control #2 🟨 (push protection waits for public launch), control #3 🟨 (`npm audit` waits for the app)
+
 **Next**
-- Finish signing setup, `gh` login, first commit, private repo, Dependabot
+- MFA on the remaining accounts (Supabase, Netlify, Stripe, business Gmail), then create the Next.js + Supabase project
 
 ---
 

@@ -27,7 +27,7 @@ Status: ✅ done · ⬜ not yet
 
 ---
 
-## Step 1 — Install tools ⬜
+## Step 1 — Install tools ✅
 ```powershell
 winget install --id Git.Git -e
 winget install --id GitHub.cli -e
@@ -44,7 +44,7 @@ At github.com/settings/security, 2FA is turned on with an authenticator app.
 - **Why:** the GitHub account controls the code. With 2FA, a phished or reused password isn't enough to log in.
 - **Control #1** (MFA on all admin/dev accounts) · ASVS V2 · NIST CSF PR.AA
 
-## Step 3 — Git identity and email privacy ⬜
+## Step 3 — Git identity and email privacy ✅
 At github.com/settings/emails:
 - ✅ Keep my email addresses private
 - ✅ Block command line pushes that expose my email
@@ -60,9 +60,9 @@ git config --global init.defaultBranch main
 - **`init.defaultBranch main`:** matches GitHub's default, so local and remote branch names agree.
 - **Limitation:** the name and email are just text. Anyone can set `user.name "Mason Toy"` on their own computer. That's why step 3b exists.
 
-## Step 3b — SSH commit signing 🟨 (key generated)
+## Step 3b — SSH commit signing ✅
 
-**A. Enable the Windows SSH agent (Administrator PowerShell)**
+**A. Enable the Windows SSH agent (Administrator PowerShell)** ✅
 ```powershell
 Get-Service ssh-agent | Set-Service -StartupType Automatic
 Start-Service ssh-agent
@@ -81,7 +81,7 @@ ssh-keygen -t ed25519 -C "mtoy0 commit signing" -f "$env:USERPROFILE\.ssh\id_ed2
   - `id_ed25519_signing`: the **private** key. It never leaves this laptop and is never backed up, emailed or committed.
   - `id_ed25519_signing.pub`: the **public** key. It's safe to share and gets uploaded to GitHub.
 
-**C. Load the key and turn on signing (normal PowerShell)** ⬜
+**C. Load the key and turn on signing** ✅
 ```powershell
 ssh-add "$env:USERPROFILE\.ssh\id_ed25519_signing"
 git config --global gpg.format ssh
@@ -93,7 +93,7 @@ git config --global gpg.ssh.program "C:/Windows/System32/OpenSSH/ssh-keygen.exe"
 - `commit.gpgsign true`: every commit is signed automatically.
 - `gpg.ssh.program`: points Git at Windows' own OpenSSH so it can use the Windows ssh-agent. Git for Windows ships its own ssh-keygen, which can't see that agent and would ask for the passphrase on every commit.
 
-**D. Verify** ⬜
+**D. Verify** ✅
 ```powershell
 git config --global --list
 ```
@@ -101,7 +101,7 @@ Expected: `user.name`, noreply `user.email`, `gpg.format=ssh`, `user.signingkey=
 
 **Why signing matters:** it proves each commit came from the holder of this key, not just someone who typed the same name. This is software supply chain integrity: commits show a green **Verified** badge on GitHub.
 
-## Step 4 — GitHub CLI login and upload the signing key ⬜
+## Step 4 — GitHub CLI login and upload the signing key ✅
 ```powershell
 gh auth login
 gh auth refresh -h github.com -s admin:ssh_signing_key
@@ -111,7 +111,7 @@ gh ssh-key add "$env:USERPROFILE\.ssh\id_ed25519_signing.pub" --type signing --t
 - `auth refresh -s admin:ssh_signing_key`: adds only the extra permission needed to upload a signing key (least privilege).
 - Only the **public** key is uploaded.
 
-## Step 5 — Project folder ⬜
+## Step 5 — Project folder ✅
 ```powershell
 New-Item -ItemType Directory -Force C:\dev\smoke-training-scheduler
 Expand-Archive "$env:USERPROFILE\Downloads\smoke-training-docs.zip" -DestinationPath C:\dev\smoke-training-scheduler
@@ -125,7 +125,7 @@ Expected files: `README.md`, `SECURITY.md`, `.gitignore`, `docs\`.
 - `.env*` (except `.env.example`): where API keys will live. This is the main defense against committing secrets.
 - `docs/RESUME_NOTES.md`: private notes.
 
-## Step 6 — Secret scan and first commit ⬜
+## Step 6 — Secret scan and first commit ✅
 ```powershell
 git init
 gitleaks dir . -v
@@ -135,29 +135,42 @@ git commit -m "Planning docs: ADRs 001-008, threat model, security controls"
 ```
 - **gitleaks before commit:** once a secret is in Git history it's effectively public after a push, even if deleted later. The only real fix then is rotating the key. Scanning first is cheaper.
 - **`git status` check:** confirm `docs/RESUME_NOTES.md` is **not** listed, which proves `.gitignore` works.
+- **Result:** gitleaks scanned ~22 KB, no leaks found. 7 files committed as root commit `f0dc2fa`. Author is the noreply address.
+- **Verify the signature locally:** `git cat-file commit HEAD` shows a `gpgsig -----BEGIN SSH SIGNATURE-----` block, which proves the commit was signed.
+- **LF/CRLF warnings on `git add`:** harmless. Windows and Linux use different line endings, and Git converts them automatically.
 
-## Step 7 — Create the private repo and push ⬜
+## Step 7 — Create the private repo and push ✅
 ```powershell
 gh repo create smoke-training-scheduler --private --source . --push
 ```
 Private until the app is solid and the docs are cleaned up, so unfinished work and mistakes aren't public.
 
-## Step 8 — Dependabot ⬜
+**Result:** created `github.com/mtoy0/smoke-training-scheduler`, added the `origin` remote, pushed `main` (10 objects), and set `main` to track `origin/main`.
+
+## Step 8 — Dependabot ✅
 ```powershell
 gh api -X PUT repos/mtoy0/smoke-training-scheduler/vulnerability-alerts
 gh api -X PUT repos/mtoy0/smoke-training-scheduler/automated-security-fixes
 ```
 - **Alerts:** GitHub flags dependencies with known CVEs.
 - **Security fixes:** Dependabot opens pull requests that upgrade vulnerable packages.
+- **Malware alerts** (turned on in Settings → Advanced Security): warns if a dependency is a known malicious package, such as a typosquatted npm package.
+- **Result:** Settings → Advanced Security shows Dependency graph **On** and Dependabot alerts **On**.
 - **Control #3** · OWASP Top 10: Vulnerable and Outdated Components · NIST CSF ID.RA
 
 **Known gap:** GitHub secret scanning and push protection are free on **public** repos only. On a private personal repo they need a paid add-on. While private, local gitleaks scans cover control #2; push protection gets turned on the day the repo goes public.
 
-## Step 9 — Verify ⬜
+## Step 9 — Verify ✅
 ```powershell
 gh repo view --web
 ```
-Check that the commit has a green **Verified** badge and that Settings → Code security shows Dependabot on.
+Check that the commit has a green **Verified** badge and that Settings → Advanced Security shows Dependabot on.
+
+Verify the signature from the terminal:
+```powershell
+gh api repos/mtoy0/smoke-training-scheduler/commits/main --jq .commit.verification
+```
+**Result:** `"verified": true`, `"reason": "valid"`. GitHub confirmed commit `f0dc2fa` was signed by the uploaded ThinkPad signing key.
 
 ---
 
@@ -165,6 +178,7 @@ Check that the commit has a green **Verified** badge and that Settings → Code 
 | Problem | Cause | Fix |
 |---|---|---|
 | `ssh-keygen` failed: `Saving key ... failed: No such file or directory` | `C:\Users\toyma\.ssh` didn't exist yet, and ssh-keygen doesn't create it | Created it first with `New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh"`, then re-ran ssh-keygen |
+| `git config --global --list` showed `user.email=PASTE_NOREPLY_EMAIL_HERE` | The placeholder was pasted without being replaced | Re-ran `git config --global user.email` with the real noreply address from github.com/settings/emails. Lesson: always verify config with `--list` |
 
 ## Recovery
 - **Laptop lost or stolen:** delete the signing key at github.com/settings/keys. Old commits stay valid, and no new commits can be signed as me. Then generate a new key on the new machine (step 3b) and upload it (step 4).
