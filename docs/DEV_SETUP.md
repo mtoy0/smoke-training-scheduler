@@ -31,6 +31,12 @@ Status: ✅ done · ⬜ not yet
 | 14 | Netlify account via GitHub login | Hosting; inherits GitHub 2FA | #1 |
 | 15 | Scaffold Next.js app | The app itself: TypeScript, ESLint, Tailwind, App Router | #3 |
 | 16 | Supabase CLI, link, push first migration | Schema as versioned code (ADR-010) | #5, #8 |
+| 17 | Supabase client libraries | App ↔ database and login sessions | — |
+| 18 | `.env.local` from `.env.example` | Keys kept out of Git | #2 |
+| 19 | Profile-on-signup trigger | Every signup becomes `client`; role can't be chosen | #7 |
+| 20 | Supabase Auth settings | Email confirmation, 12-char passwords, short OTP expiry | #6 |
+| 21 | Turnstile CAPTCHA | Blocks bots and credential stuffing | #6, #13 |
+| 22 | Login code + read-own-profile rule | Sign up, confirm, sign in, sign out | #6, #7, #8 |
 
 ---
 
@@ -265,6 +271,83 @@ npx supabase db push --remote
   - `select tablename, rowsecurity from pg_tables where schemaname = 'public';` → **RLS true** on all three tables
   - `select grantee, table_name, privilege_type from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon','authenticated');` → **0 rows**: the public API roles have no table access
 
+## Step 17 — Supabase client libraries ✅
+```powershell
+npm install @supabase/supabase-js @supabase/ssr
+```
+`supabase-js` talks to the database and Auth; `@supabase/ssr` stores the login session in secure cookies so server-rendered pages know who's logged in. `npm audit`: 0 vulnerabilities.
+
+## Step 18 — Environment variables ✅
+```powershell
+Copy-Item .env.example .env.local
+notepad .env.local
+git check-ignore .env.local
+```
+- `.env.example` (committed) documents which settings the app needs, with placeholder values only.
+- `.env.local` (git-ignored, confirmed with `git check-ignore`) holds the real project URL and the **publishable** key from Project Settings → API Keys.
+- The publishable key is designed to be public: it ships to every browser, and RLS decides what it can do. The **secret** key and the database password never go in this file, because anything prefixed `NEXT_PUBLIC_` is bundled into browser code.
+- Format is `NAME=value`: no spaces, colons or quotes.
+
+## Step 19 — Profile-on-signup migration ✅
+```powershell
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
+```
+- `supabase/migrations/20261201000500_profile_on_signup.sql` adds a trigger on `auth.users` that creates a `profiles` row for each new signup.
+- **Role is hard-coded to `client`** and never read from signup metadata, which the user controls (control #7). Only `full_name` is taken from metadata, trimmed and capped at 100 characters.
+- The function is `security definer` with an empty `search_path` (it can't be hijacked through other schemas), and `execute` is revoked from the API roles so it can't be called as an RPC endpoint.
+- **Verified:** `select tgname, tgenabled from pg_trigger where tgname = 'on_auth_user_created';` → 1 row, `tgenabled = O` (enabled).
+
+## Step 20 — Supabase Auth settings 🟨
+Dashboard → Authentication.
+
+**Sign In / Providers**
+- Allow new users to sign up: **On** (clients self-register)
+- Manual linking: **Off**. Anonymous sign-ins: **Off** (every account has a verified email)
+- Confirm email: **On**, so nobody can register with someone else's address
+
+**Email provider**
+| Setting | Value | Why |
+|---|---|---|
+| Require current password when updating | **On** | A stolen, logged-in phone can't be used to change the password and lock out the owner |
+| Prevent use of leaked passwords | Off | **Known gap:** Pro plan only. NIST 800-63B recommends checking new passwords against breach lists; revisit if the plan is upgraded |
+| Minimum password length | **12** | Length is the biggest factor in password strength (NIST 800-63B) |
+| Password requirements | Lowercase, uppercase, digits and symbols | Strictest option offered |
+| Magic links and email OTP | On | Easier phone login for clients |
+| Email OTP expiration | **900 s** (was 3600) | A stolen link or code is useful for 15 minutes instead of an hour |
+| Email OTP length | 8 digits | Default |
+
+**Multi-Factor**
+- TOTP (authenticator app): **Enabled**. Phone/SMS: **Disabled** (weaker; Pro-only anyway)
+- Max MFA factors per user: lowered to **2** (phone + one backup), so a hijacked session can't quietly enroll many attacker factors
+- Requiring MFA for trainer/operator is enforced in app code (Phase 2)
+
+**URL Configuration**
+- Site URL: `http://localhost:3000` for development; change to the production domain at launch
+
+**Rate Limits (reviewed, defaults kept)**
+| Limit | Default | Note |
+|---|---|---|
+| Emails sent | **2 / hour** | Supabase's built-in email service is for testing only. **Launch blocker:** set up custom SMTP (e.g. Resend) on the trainer's domain with SPF/DKIM before real clients sign up, or confirmation emails will be throttled |
+| Token refreshes | 150 / 5 min per IP | OK |
+| Token / magic link verifications | 30 / 5 min per IP | Slows OTP brute force |
+| Sign-ups and sign-ins | 30 / 5 min per IP | Slows credential stuffing (control #13) |
+
+## Step 21 — CAPTCHA (Cloudflare Turnstile) ✅
+- Cloudflare account created with 2FA. Turnstile widget `Smoke Training`, hostname `localhost` (add the production domain at launch), mode Managed, no pre-clearance.
+- **Site key** (public) → `.env.local` as `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+- **Secret key** → only Supabase: Authentication → Attack Protection → CAPTCHA → Turnstile. Never in `.env.local`, the repo or chat.
+- With CAPTCHA on, sign-ups and logins only succeed from the app's own form, which sends a CAPTCHA token.
+
+## Step 22 — Login code ✅
+Written and verified before handing over: `tsc` clean, `eslint` clean, `next build` passes (fonts stubbed in the sandbox only). Details in [AUTH.md](AUTH.md).
+- `src/lib/supabase/client.ts` / `server.ts`: browser and server Supabase clients (publishable key only)
+- `src/proxy.ts`: session refresh + redirect logged-out users away from `/account` (Next.js 16 renamed `middleware` to `proxy`)
+- `src/app/login/`: sign-in / sign-up form with Turnstile
+- `src/app/auth/confirm/route.ts`: email confirmation link handler
+- `src/app/account/`: protected page + sign-out Server Action
+- `supabase/migrations/20261201010000_profiles_read_own.sql`: first access rule (read own profile only)
+
 ---
 
 ## Problems and fixes
@@ -273,6 +356,8 @@ npx supabase db push --remote
 | `ssh-keygen` failed: `Saving key ... failed: No such file or directory` | `C:\Users\toyma\.ssh` didn't exist yet, and ssh-keygen doesn't create it | Created it first with `New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh"`, then re-ran ssh-keygen |
 | `gitleaks dir . -v` reported **4 leaks** after scaffolding | All 4 were in `.next/`, the Next.js dev build cache: auto-generated, local-only encryption and preview-mode keys. `.next/` is in `.gitignore`, so they're never committed | Triaged as false positives for the repo. Switched to scanning only what Git will commit: `gitleaks git --staged -v` after `git add`. Lesson: scan the commit, not the whole working folder, and triage each finding before dismissing it |
 | `npx supabase db push --dry-run` failed: `connect ECONNREFUSED 127.0.0.1:54322`, "Make sure Docker is running" | This CLI version defaults to a local Docker database, and there's no local stack (Docker isn't used in this project) | Added `--remote` to target the linked cloud project |
+| `.env.local` edited with `NAME: value` and a missing `=` | Typo while editing in Notepad | Fixed to `NAME=value` format before saving |
+| `next build`: `Route "/login": ... runtime data ... outside of <Suspense>` | Cache Components (on by default in Next.js 16) won't prerender a page that reads `searchParams` at the top level | Moved the `searchParams` read into a component inside `<Suspense>`. Caught by building before handing the code over |
 | `git config --global --list` showed `user.email=PASTE_NOREPLY_EMAIL_HERE` | The placeholder was pasted without being replaced | Re-ran `git config --global user.email` with the real noreply address from github.com/settings/emails. Lesson: always verify config with `--list` |
 
 ## Recovery

@@ -20,14 +20,14 @@ Status: ⬜ not started · 🟨 in progress · ✅ done (with evidence link)
 | 3 | Dependency scanning (Dependabot, npm audit) | OWASP Top 10: Vulnerable Components · CSF ID.RA | 0 | 🟨 | Dependency graph, Dependabot alerts and security updates on. Initial `npm audit` after scaffolding: 0 vulnerabilities. Next: `npm audit` in CI ([DEV_SETUP](docs/DEV_SETUP.md)) |
 | 4 | Threat model documented | CSF ID.RA | 1 | 🟨 | STRIDE model in [THREAT_MODEL.md](docs/THREAT_MODEL.md); review at the end of each phase |
 | 5 | Data minimization (no health data in v1) | ASVS V8 · CSF PR.DS | 1 | 🟨 | Schema stores no health, payment, address or DOB data; see "Not stored" in [DATA_MODEL.md](docs/DATA_MODEL.md) |
-| 6 | Auth with CAPTCHA, trainer MFA required | ASVS V2 · CSF PR.AA | 2 | ⬜ | |
-| 7 | Roles stored server-side (not user-editable metadata) | ASVS V4 | 2 | ⬜ | |
+| 6 | Auth with CAPTCHA, trainer MFA required | ASVS V2 · CSF PR.AA | 2 | 🟨 | Email confirmation on; 12-char minimum + complexity; require current password to change it; OTP expiry 15 min. Gap: leaked-password check is Pro-only. Pending: CAPTCHA, trainer MFA |
+| 7 | Roles stored server-side (not user-editable metadata) | ASVS V4 | 2 | 🟨 | Signup trigger hard-codes `role = 'client'`, ignores metadata; verified enabled (migration `20261201000500`). Next: test a signup that tries to send `role: trainer` |
 | 8 | RLS on every table; cross-tenant test passes | ASVS V4 · OWASP Top 10: Broken Access Control | 3 | 🟨 | RLS enabled on all tables at creation, deny by default (ADR-011). Verified 2026-11-30: RLS true on all 3 tables; 0 grants to anon/authenticated ([DATA_MODEL.md](docs/DATA_MODEL.md)). Policies and the cross-account test come in Phase 3 |
 | 9 | Server-side input validation | ASVS V5 · OWASP Top 10: Injection | 4 | ⬜ | |
 | 10 | Atomic seat-limit booking (race test) | ASVS V11 (business logic) | 4 | ⬜ | |
 | 11 | Audit log of sensitive actions | ASVS V7 · CSF DE.CM | 5 | ⬜ | |
 | 12 | Security headers (CSP, HSTS, frame-ancestors) | ASVS V14 · OWASP Top 10: Misconfiguration | 6 | ⬜ | |
-| 13 | Rate limiting on login/booking | ASVS V2/V11 | 6 | ⬜ | |
+| 13 | Rate limiting on login/booking | ASVS V2/V11 | 6 | 🟨 | Supabase Auth limits reviewed: sign-ups/sign-ins 30 per 5 min per IP, OTP verifications 30 per 5 min per IP. Booking rate limits come with Phase 4/6 |
 | 14 | Error monitoring + uptime alerts | CSF DE.CM | 6 | ⬜ | |
 | 15 | Weekly backups + tested restore | CSF RC.RP | 6 | ⬜ | |
 | 16 | OWASP ZAP baseline scan, findings fixed | CSF ID.RA | 6 | ⬜ | |

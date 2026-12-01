@@ -1,26 +1,123 @@
 @import "tailwindcss";
 
+/* The Smoke Training: near-black, smoke grey, neon red. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #050506;
+  --foreground: #ededed;
+  --ember: #e11d2a;
+  --ember-bright: #ff3344;
+  --smoke: #9ca3af;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-ember: var(--ember);
+  --color-ember-bright: var(--ember-bright);
+  --color-smoke: var(--smoke);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bebas);
+  --font-neon: var(--font-neonderthaw);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* ---------- Smoke background (WebGL canvas sits inside) ---------- */
+.smoke-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  /* Fallback if WebGL is unavailable */
+  background: radial-gradient(ellipse at 50% 15%, rgba(225, 29, 42, 0.12), transparent 55%), #050506;
+}
+
+/* ---------- Neon sign ---------- */
+.neon {
+  font-family: var(--font-neon), "Brush Script MT", cursive;
+  font-weight: 400;
+  padding: 0.15em 0.2em 0.3em;
+}
+
+/* "Off" state: unlit red glass tube */
+.neon-tube {
+  color: rgba(120, 22, 28, 0.55);
+  text-shadow: none;
+  animation: neon-on 1.4s linear 0.45s both;
+}
+
+.neon-late {
+  animation-delay: 0.75s;
+}
+
+@keyframes neon-on {
+  0%   { color: rgba(120, 22, 28, 0.55); text-shadow: none; }
+  6%   { color: #fff1f1; text-shadow: var(--neon-glow); }
+  10%  { color: rgba(120, 22, 28, 0.55); text-shadow: none; }
+  24%  { color: #ffd9d9; text-shadow: var(--neon-glow-dim); }
+  30%  { color: rgba(120, 22, 28, 0.55); text-shadow: none; }
+  46%  { color: #ffe4e4; text-shadow: var(--neon-glow-dim); }
+  60%, 100% { color: #fff1f1; text-shadow: var(--neon-glow); }
+}
+
+:root {
+  --neon-glow:
+    0 0 1px #fff,
+    0 0 4px #ffd0d0,
+    0 0 10px #ff2d3d,
+    0 0 22px #ff1a2c,
+    0 0 42px #e0001a,
+    0 0 80px #c40018;
+  --neon-glow-dim:
+    0 0 2px #ffc4c4,
+    0 0 8px #ff2d3d,
+    0 0 20px #b8001a;
+}
+
+/* Once lit, "Training" has a faulty transformer and buzzes now and then. */
+.neon-buzz {
+  animation:
+    neon-on 1.4s linear 0.75s both,
+    neon-buzz 9s steps(1) 4s infinite;
+}
+
+@keyframes neon-buzz {
+  0%, 90%, 100% { opacity: 1; }
+  91% { opacity: 0.35; }
+  92% { opacity: 1; }
+  93.5% { opacity: 0.55; }
+  94.5% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neon-tube,
+  .neon-buzz {
+    animation: none;
+    color: #fff1f1;
+    text-shadow: var(--neon-glow);
+  }
+}
+
+/* ---------- Form controls ---------- */
+.field {
+  width: 100%;
+  border-radius: 0.375rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.6);
+  padding: 0.65rem 0.85rem;
+  color: #f4f4f5;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--ember);
+  box-shadow: 0 0 0 2px rgba(225, 29, 42, 0.3);
 }

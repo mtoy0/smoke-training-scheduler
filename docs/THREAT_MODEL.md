@@ -21,6 +21,9 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 | Info disclosure | Leaked service_role key | Never in browser or repo; push protection | 2 |
 | Denial of service | Bot spams bookings | Rate limiting, CAPTCHA | 13 |
 | Elevation of privilege | Client reaches /admin | Server-side role checks + RLS | 7, 8 |
+| Elevation of privilege | Signup request sends `role: trainer` in metadata | Signup trigger hard-codes `role = 'client'` | 7 |
+| Spoofing | Phishing via open redirect: `/login?next=https://evil.com` | `next` only accepts same-site paths | 9 |
+| Info disclosure | Login form reveals which emails have accounts | Same error for wrong email or password | 6 |
 | Info disclosure | Business Gmail compromised, exposing client receipts | Separate account, MFA, minimum data in receipts, booking receipts purged | 19, 20 |
 | Denial of service | App or database outage loses the record of who paid or booked | Stripe + email receipts kept outside the app | 18 |
 
