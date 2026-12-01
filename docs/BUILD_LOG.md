@@ -67,6 +67,8 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - Drafted ADR-009: the trainer owns the business Gmail and Stripe accounts
 - Installed the Supabase CLI as a dev dependency, linked the project, dry-ran then pushed the first migration
 - Noted the trainer mostly uses Cash App; recorded payment options under ADR-007
+- Committed and pushed as `867c066` (signed; gitleaks staged scan clean)
+- Wrote [ROADMAP.md](ROADMAP.md) with all 8 phases
 
 **Problems / fixes**
 - `db push --dry-run` tried to reach a local Docker database (`ECONNREFUSED 127.0.0.1:54322`); this CLI version defaults to local, so added `--remote`

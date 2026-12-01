@@ -25,6 +25,7 @@ A secure scheduling and client-management web app for an MMA / fitness trainer, 
 - Mapped to OWASP ASVS and NIST CSF 2.0 — see [SECURITY.md](SECURITY.md)
 
 ## Docs
+- [Roadmap (phases 0–7)](docs/ROADMAP.md)
 - [Build log](docs/BUILD_LOG.md)
 - [Dev environment setup](docs/DEV_SETUP.md)
 - [Data model](docs/DATA_MODEL.md)

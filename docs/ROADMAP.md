@@ -1,0 +1,23 @@
+# Roadmap
+
+Eight phases (0–7). Each phase ends with a security check before moving on. Control numbers refer to [SECURITY.md](../SECURITY.md).
+
+| Phase | What gets built | Controls | Status |
+|---|---|---|---|
+| **0** | Setup: tools, repo, accounts, MFA, signed commits, Dependabot | #1, #2, #3, #20 | ✅ Done 2026-11-30 (business Gmail and Stripe wait for the trainer) |
+| **1** | Data model: `profiles`, `sessions`, `bookings`; RLS deny-by-default; schema as migrations | #4, #5, #8 (partial) | ✅ Done 2026-11-30 (commit `867c066`) |
+| **2** | Sign-up and login, CAPTCHA, trainer/operator MFA, profile auto-created with role forced to `client`, app connected via `.env.local` | #6, #7 | ⬜ Next |
+| **3** | Access rules: RLS policies and API grants per table; test proving Client A can't read Client B | #8 | ⬜ |
+| **4** | Booking: client booking screen, trainer dashboard, server-side validation, atomic seat-limit booking (no overbooking under simultaneous clicks) | #9, #10 | ⬜ |
+| **5** | Audit log, out-of-band email receipts, data retention cleanup | #11, #18, #19 | ⬜ |
+| **6** | Launch hardening: security headers, rate limiting, error monitoring and uptime alerts, backups with a tested restore, OWASP ZAP scan; **go live on Netlify** | #12–#16 | ⬜ |
+| **7** | Incident response one-pager, final review, make the repo public (turn on push protection) | #17, #2 | ⬜ |
+
+**Milestones**
+- After **Phase 4**, the trainer can start using the app.
+- After **Phase 7**, it's production-grade and ready to show on the resume.
+
+**After launch**
+- Payments: Stripe with Cash App Pay, or Cash App for Business only (see ADR-007)
+- Session packs
+- Text reminders
