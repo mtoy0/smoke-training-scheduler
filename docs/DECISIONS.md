@@ -84,3 +84,13 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - Helper functions (`current_app_role`, `is_trainer`) live in a non-exposed `private` schema, `security definer` with an empty `search_path`.
 - **Consequences:** Skipping the UI gains nothing. Rules are reviewable in Git and proven by `supabase/tests/rls_tests.sql`, which runs as each role inside a rolled-back transaction and must stay 25/25 PASS after every schema change.
 
+## ADR-015: Booking model
+- **Context:** The trainer runs one kind of session: a time slot with him. Clients come alone or bring friends; a group takes the same time on his schedule as a solo session. Group classes don't repeat weekly.
+- **Decision:**
+  - The trainer **posts open slots**; clients book one.
+  - **One booking per slot.** The booker enters how many people are coming and each guest's **first name and last initial**. Guests don't need accounts.
+  - Each slot has a **max party size** (default 4) set by the trainer.
+  - Clients can cancel up to **12 hours** before the start. After that, only the trainer can cancel.
+  - **Payment is optional online;** clients can pay in person. Each booking has a payment status (unpaid / paid in person / paid online) that the trainer updates.
+- **Consequences:** Guests are minimal data (name and initial only, no contact info) and are cleared after the session under ADR-008. Booking goes through one locked database function, so two clients can't grab the same slot at once (control #10).
+

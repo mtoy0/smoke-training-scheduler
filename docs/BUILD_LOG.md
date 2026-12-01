@@ -156,6 +156,20 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-11-30 — Phase 4: Booking (in progress)
+**Done**
+- Booking model agreed with the trainer's workflow (ADR-015): trainer posts slots, one booking per slot, booker adds party size + guest names, 12-hour client cancel window, optional online payment
+- Migration `20261201030000_booking.sql`: dropped the private/group split, added party size / guests / payment status, one-active-booking-per-slot index, and `book_session` / `cancel_booking` / `list_open_slots` functions with a row lock
+- New `supabase/tests/booking_tests.sql` (23 checks); updated `rls_tests.sql` for the new model
+- Local run: 25/25 + 23/23. Mutation test (removed the double-booking check, unique index, 12-hour rule and ownership check): 5 booking tests failed as expected
+
+- Pushed to Supabase 2026-12-01; live results: `rls_tests.sql` **25/25 PASS**, `booking_tests.sql` **23/23 PASS**
+
+**Next**
+- Booking screen for clients and slot/roster dashboard for the trainer
+
+---
+
 ## YYYY-MM-DD — Phase N: title
 **Done**
 -

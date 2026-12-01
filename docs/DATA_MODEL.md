@@ -70,6 +70,17 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 ```
 **Result on 2026-11-30:** query 1 returned `true` for `bookings`, `profiles`, `sessions`; query 2 returned **0 rows**.
 
+## Booking (Phase 4, ADR-015)
+- **Sessions** are slots the trainer posts. `capacity` = max people including the booker (default 4, 1–20). The old private/group split was removed: a group is just a booking with guests.
+- **Bookings** add `party_size`, `guest_names` (first name + last initial, exactly `party_size - 1` names, 1–40 chars each) and `payment_status` (unpaid / paid_in_person / paid_online).
+- **One active booking per slot**, enforced twice: a row lock inside `book_session` and a partial unique index.
+- **Clients use functions, not direct writes:**
+  - `book_session(slot, party_size, guest_names)`: checks sign-in, slot open and in the future, party fits, guest names valid, slot not taken
+  - `cancel_booking(booking)`: own booking only, at least 12 hours before start; the same error for "not yours" and "doesn't exist"
+  - `list_open_slots()`: future, scheduled, unbooked slots, without revealing who booked the others
+- The trainer (2-step verified) can cancel anytime and set `payment_status`.
+- **Proof:** `supabase/tests/booking_tests.sql`, expect 23/23 PASS.
+
 ## Who can do what (Phase 3, ADR-014)
 | | Profiles | Sessions | Bookings |
 |---|---|---|---|

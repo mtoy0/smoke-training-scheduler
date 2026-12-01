@@ -18,7 +18,8 @@ declare
   b     uuid := gen_random_uuid();   -- client B
   t     uuid := gen_random_uuid();   -- trainer
   o     uuid := gen_random_uuid();   -- operator
-  s_pub uuid;                        -- scheduled session
+  s_pub uuid;                        -- scheduled session (booked by A)
+  s_pub2 uuid;                       -- scheduled session (booked by B)
   s_can uuid;                        -- cancelled session
   n     int;
   ok    boolean;
@@ -34,13 +35,16 @@ begin
     update public.profiles set role = 'trainer'  where id = t;
     update public.profiles set role = 'operator' where id = o;
 
-    insert into public.sessions (title, kind, starts_at, ends_at, capacity, created_by)
-      values ('RLS test class', 'group', now() + interval '1 day', now() + interval '1 day 1 hour', 10, t)
+    insert into public.sessions (title, starts_at, ends_at, capacity, created_by)
+      values ('RLS slot 1', now() + interval '1 day', now() + interval '1 day 1 hour', 4, t)
       returning id into s_pub;
-    insert into public.sessions (title, kind, starts_at, ends_at, capacity, status, created_by)
-      values ('RLS cancelled', 'group', now() + interval '2 day', now() + interval '2 day 1 hour', 10, 'cancelled', t)
+    insert into public.sessions (title, starts_at, ends_at, capacity, created_by)
+      values ('RLS slot 2', now() + interval '1 day 2 hours', now() + interval '1 day 3 hours', 4, t)
+      returning id into s_pub2;
+    insert into public.sessions (title, starts_at, ends_at, capacity, status, created_by)
+      values ('RLS cancelled', now() + interval '2 day', now() + interval '2 day 1 hour', 4, 'cancelled', t)
       returning id into s_can;
-    insert into public.bookings (session_id, client_id) values (s_pub, a), (s_pub, b);
+    insert into public.bookings (session_id, client_id) values (s_pub, a), (s_pub2, b);
 
     ---------------------------------------------------- as CLIENT A (aal1)
     perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal1')::text, true);
@@ -58,8 +62,8 @@ begin
     select count(*) into n from public.bookings where client_id = b;
     res := res || format('%s|Client A cannot read Client B''s booking|saw %s', n = 0, n);
 
-    select count(*) into n from public.sessions;
-    res := res || format('%s|Client A sees scheduled sessions only (not cancelled)|saw %s', n = 1, n);
+    select count(*) into n from public.sessions where id in (s_pub, s_pub2, s_can);
+    res := res || format('%s|Client A sees scheduled sessions only (not cancelled)|saw %s of 2', n = 2, n);
 
     update public.profiles set full_name = 'Client A Edited' where id = a;
     get diagnostics n = row_count;
@@ -78,15 +82,15 @@ begin
 
     ok := false; err := 'no error';
     begin
-      insert into public.sessions (title, kind, starts_at, ends_at, capacity, created_by)
-        values ('Fake', 'group', now(), now() + interval '1 hour', 5, a);
+      insert into public.sessions (title, starts_at, ends_at, capacity, created_by)
+        values ('Fake', now(), now() + interval '1 hour', 4, a);
     exception when insufficient_privilege then ok := true; err := sqlerrm;
     end;
     res := res || format('%s|Client A cannot create sessions|%s', ok, err);
 
     ok := false; err := 'no error';
     begin
-      insert into public.bookings (session_id, client_id) values (s_pub, a);
+      insert into public.bookings (session_id, client_id) values (s_can, a);
     exception when insufficient_privilege then ok := true; err := sqlerrm;
     end;
     res := res || format('%s|Client A cannot insert bookings directly (Phase 4 function only)|%s', ok, err);
@@ -115,8 +119,8 @@ begin
 
     ok := false; err := 'no error';
     begin
-      insert into public.sessions (title, kind, starts_at, ends_at, capacity, created_by)
-        values ('Nope', 'group', now(), now() + interval '1 hour', 5, t);
+      insert into public.sessions (title, starts_at, ends_at, capacity, created_by)
+        values ('Nope', now(), now() + interval '1 hour', 4, t);
     exception when insufficient_privilege then ok := true; err := sqlerrm;
     end;
     res := res || format('%s|Trainer WITHOUT 2-step code cannot create sessions|%s', ok, err);
@@ -129,16 +133,16 @@ begin
     select count(*) into n from public.profiles where id in (a, b, t, o);
     res := res || format('%s|Trainer WITH 2-step code sees all profiles|saw %s of 4', n = 4, n);
 
-    select count(*) into n from public.bookings where session_id = s_pub;
-    res := res || format('%s|Trainer WITH 2-step code sees the full roster|saw %s of 2', n = 2, n);
+    select count(*) into n from public.bookings where session_id in (s_pub, s_pub2);
+    res := res || format('%s|Trainer WITH 2-step code sees all bookings|saw %s of 2', n = 2, n);
 
     select count(*) into n from public.sessions where id in (s_pub, s_can);
     res := res || format('%s|Trainer sees scheduled and cancelled sessions|saw %s of 2', n = 2, n);
 
     ok := true; err := 'created';
     begin
-      insert into public.sessions (title, kind, starts_at, ends_at, capacity, created_by)
-        values ('Trainer class', 'group', now() + interval '3 day', now() + interval '3 day 1 hour', 8, t);
+      insert into public.sessions (title, starts_at, ends_at, capacity, created_by)
+        values ('Trainer slot', now() + interval '3 day', now() + interval '3 day 1 hour', 4, t);
     exception when others then ok := false; err := sqlerrm;
     end;
     res := res || format('%s|Trainer can create a session|%s', ok, err);
