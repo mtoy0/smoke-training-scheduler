@@ -165,8 +165,18 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 - Pushed to Supabase 2026-12-01; live results: `rls_tests.sql` **25/25 PASS**, `booking_tests.sql` **23/23 PASS**
 
+- Screens: **Book** (open slots, Just me / Me + friends with names), **My bookings** (cancel button, hidden inside 12 h), **Dashboard** (trainer: post slots, roster with names/phones/guests, attended/no-show/paid, cancel slot), nav bar. Times shown in America/Chicago; DST conversion tested
+- Trainer feedback: easier posting, group slots that stay open until full, phone-first. Added private/group slots (ADR-016, migration `20261201040000_group_slots.sql`), batch posting with day/time chips, role-based landing after sign-in, home-screen manifest + icon
+- Local: 25/25 access + 30/30 booking tests; mutation test on seat counting failed 4 checks as expected. Posting form checked at phone width (390 px)
+
+- Pushed group-slot migration 2026-12-01; live results: `rls_tests.sql` **25/25**, `booking_tests.sql` **30/30**
+
+- Trainer request: book for people who text him and fix names. Added ADR-017, migration `20261201050000_trainer_bookings.sql` (`booker_name`, nullable `client_id`, `trainer_book`, `trainer_edit_booking`), Dashboard "+ Add booking" and "Edit names / party"
+- Found and fixed a latent bug before it could matter: `cancel_booking` used `<>`, which returns NULL for a no-owner booking, so a client could have cancelled the trainer's booking. Now `IS DISTINCT FROM`. Local: 25/25 + 45/45; reverting the fix fails exactly the new test; removing the trainer check fails 8
+
 **Next**
-- Booking screen for clients and slot/roster dashboard for the trainer
+- Push the trainer-bookings migration and rerun both tests live (expect 25 + 45)
+- Try the screens end to end as trainer and client, including phone width
 
 ---
 

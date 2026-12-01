@@ -29,6 +29,8 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 | Info disclosure | Login or forgot-password form reveals which emails have accounts | Same error for wrong email or password; forgot-password always says "if an account exists" | 6 |
 | Spoofing | Crafted password-reset link redirects the session to an attacker's site | Supabase redirect allowlist; `next` limited to same-site paths; 15-minute link expiry | 6, 9 |
 | Info disclosure | Business Gmail compromised, exposing client receipts | Separate account, MFA, minimum data in receipts, booking receipts purged | 19, 20 |
+| Elevation of privilege | Client calls `trainer_book` / `trainer_edit_booking` directly to book or rename for others | Functions require trainer role + `aal2`; tested as client and as trainer without 2-step | 7, 8 |
+| Tampering | Client cancels a booking the trainer made for someone else (owner is NULL) | `cancel_booking` uses NULL-safe `IS DISTINCT FROM`; dedicated test, mutation-tested | 8, 10 |
 | Denial of service | App or database outage loses the record of who paid or booked | Stripe + email receipts kept outside the app | 18 |
 
 _Review after every phase; add new threats as features are added._

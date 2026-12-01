@@ -94,3 +94,21 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - **Payment is optional online;** clients can pay in person. Each booking has a payment status (unpaid / paid in person / paid online) that the trainer updates.
 - **Consequences:** Guests are minimal data (name and initial only, no contact info) and are cleared after the session under ADR-008. Booking goes through one locked database function, so two clients can't grab the same slot at once (control #10).
 
+## ADR-016: Group slots and phone-first posting
+- **Context:** Some clients train alone or with friends (private); others want to join a shared group session that stays open until it fills. The trainer posts from his phone and needs it to be quick.
+- **Decision:**
+  - Each slot is **private** (one booking; the booker brings friends up to the max) or **group** (stays listed until full; separate clients each book spots, and their friends count toward the max). Amends ADR-015's "one booking per slot".
+  - `book_session` counts seats under the existing row lock. A unique index stops one client booking the same slot twice. Clients see "N spots left", never who else booked.
+  - The trainer posts in batches: tap days (next 3 weeks) and start times, choose length, type and max people, then post every combination at once. Past times and overlaps are skipped and reported.
+  - After sign-in, the trainer lands on the Dashboard and clients land on Book. A web app manifest and icon allow "Add to Home Screen" once the site is live on HTTPS.
+- **Consequences:** Removed the one-active-booking-per-slot unique index; double-booking protection for private slots now relies on the row lock (bookings can only be created through `book_session`). Covered by `booking_tests.sql` (30 checks, mutation-tested).
+
+## ADR-017: Trainer books for people who text, and can fix names
+- **Context:** Many clients text the trainer instead of using the site. He also needs to fix names on bookings (typos, a different friend coming).
+- **Decision:**
+  - The 2-step-verified trainer can **add a booking** on any open slot with just a name, party size and friends' names. The person needs no account. Stored as `client_id = null` plus `booker_name`.
+  - He can **edit** the name, party size and friends on any booking. On a client's own booking the name is a display override; leaving it blank shows their account name again.
+  - Both go through database functions (`trainer_book`, `trainer_edit_booking`) that check the trainer role + `aal2`, lock the slot, and apply the same seat rules as client bookings. Clients can't call them.
+  - Only names are stored for these bookings, no phone or email (data minimization). Retention clean-up in Phase 5 clears `booker_name` with `guest_names`.
+- **Consequences:** `bookings.client_id` is now nullable, with a check that every booking has an account or a name. This exposed a latent bug: `cancel_booking` compared `client_id <> caller`, which is NULL (not true) for a no-account booking, so a client could have cancelled one. Fixed with `IS DISTINCT FROM`, caught by a new test, and mutation-tested (reverting the fix fails exactly that test). `booking_tests.sql` grows to 45 checks.
+

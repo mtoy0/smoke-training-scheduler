@@ -43,7 +43,8 @@ A client's seat in a session.
 | Column | Type | Why |
 |---|---|---|
 | `session_id` | FK → `sessions` | `on delete restrict`: a session with bookings can't be deleted by accident |
-| `client_id` | FK → `profiles` | Whose seat it is |
+| `client_id` | FK → `profiles`, nullable | Whose seat it is; null when the trainer booked for someone without an account (ADR-017) |
+| `booker_name` | text, 1–60 chars | Name for no-account bookings, or the trainer's name override on a client booking. A check requires `client_id` or `booker_name` |
 | `status` | `booked` / `cancelled` / `attended` / `no_show` | Covers check-in and no-shows |
 | `cancelled_at` | timestamptz | Must be set **if and only if** status is `cancelled` (check constraint) |
 
@@ -71,15 +72,16 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 **Result on 2026-11-30:** query 1 returned `true` for `bookings`, `profiles`, `sessions`; query 2 returned **0 rows**.
 
 ## Booking (Phase 4, ADR-015)
-- **Sessions** are slots the trainer posts. `capacity` = max people including the booker (default 4, 1–20). The old private/group split was removed: a group is just a booking with guests.
+- **Sessions** are slots the trainer posts. `capacity` = max people (default 4, 1–20). `is_group`: **false** = private, one booking (the booker brings friends up to capacity); **true** = group, open until the seats are filled by separate bookings (ADR-016).
 - **Bookings** add `party_size`, `guest_names` (first name + last initial, exactly `party_size - 1` names, 1–40 chars each) and `payment_status` (unpaid / paid_in_person / paid_online).
-- **One active booking per slot**, enforced twice: a row lock inside `book_session` and a partial unique index.
+- **Seat counting** happens under a row lock inside `book_session` (private: at most one active booking; group: total party sizes ≤ capacity). A unique index stops the same client booking a slot twice.
 - **Clients use functions, not direct writes:**
   - `book_session(slot, party_size, guest_names)`: checks sign-in, slot open and in the future, party fits, guest names valid, slot not taken
   - `cancel_booking(booking)`: own booking only, at least 12 hours before start; the same error for "not yours" and "doesn't exist"
-  - `list_open_slots()`: future, scheduled, unbooked slots, without revealing who booked the others
+  - `list_open_slots()`: future, scheduled slots that still have room, with `is_group`, `spots_left` and `already_in`, without revealing who booked
 - The trainer (2-step verified) can cancel anytime and set `payment_status`.
-- **Proof:** `supabase/tests/booking_tests.sql`, expect 23/23 PASS.
+- **Trainer bookings (ADR-017):** `trainer_book(slot, name, party_size, guest_names)` books for someone who texted (no account); `trainer_edit_booking(booking, name, party_size, guest_names)` fixes names or party size on any booking, with the same seat rules. Both require trainer + `aal2`.
+- **Proof:** `supabase/tests/booking_tests.sql`, expect 45/45 PASS.
 
 ## Who can do what (Phase 3, ADR-014)
 | | Profiles | Sessions | Bookings |

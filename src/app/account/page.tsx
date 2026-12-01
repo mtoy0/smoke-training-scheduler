@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { NeonSign } from "@/components/neon-sign";
+import { AppNav } from "@/components/app-nav";
 import { requireUser } from "@/lib/mfa";
 import { signOut } from "./actions";
 
@@ -24,6 +25,8 @@ async function AccountDetails() {
   const { user, profile, mfa } = await requireUser("/account");
 
   return (
+    <>
+    <AppNav role={profile?.role} />
     <div className="flex w-full max-w-md flex-col gap-5 rounded-lg border border-white/10 bg-black/70 p-6 md:p-7">
       <h1 className="font-display text-5xl leading-none tracking-wide">
         Welcome, <span className="text-ember">{profile?.full_name ?? "fighter"}</span>
@@ -50,5 +53,6 @@ async function AccountDetails() {
         </button>
       </form>
     </div>
+    </>
   );
 }

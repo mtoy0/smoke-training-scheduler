@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Paths that require a logged-in user.
-const PROTECTED_PATHS = ["/account", "/reset-password", "/mfa"];
+const PROTECTED_PATHS = ["/account", "/reset-password", "/mfa", "/book", "/bookings", "/trainer", "/start"];
 
 // Runs before every matched request:
 //  1. refreshes the Supabase session cookie so it doesn't expire mid-visit
@@ -58,6 +58,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything except static files and images.
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

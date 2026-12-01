@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Geist, Geist_Mono, Neonderthaw } from "next/font/google";
 import { SmokeCanvas } from "@/components/smoke-canvas";
 import "./globals.css";
@@ -30,6 +30,12 @@ const neon = Neonderthaw({
 export const metadata: Metadata = {
   title: "The Smoke Training",
   description: "Book private and group MMA and fitness sessions with The Smoke Training.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#050506",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

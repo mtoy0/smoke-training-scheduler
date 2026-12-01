@@ -55,7 +55,9 @@ export function LoginForm({ next }: { next?: string }) {
         } else {
           // If this account has two-step login, ask for the code next.
           const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-          const dest = safeNextPath(next);
+          // Default landing: /start sends the trainer to the Dashboard
+          // and clients to Book.
+          const dest = next ? safeNextPath(next) : "/start";
           if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
             router.replace(`/mfa?next=${encodeURIComponent(dest)}`);
           } else {
