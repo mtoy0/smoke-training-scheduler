@@ -1,0 +1,94 @@
+# Weekly encrypted backup with an automatic restore test
+# (Phase 6, ADR-020, control #15).
+#
+# 1. Dump the app tables as the read-only `backup_reader` role.
+# 2. Restore the dump into a throwaway Postgres rebuilt from
+#    supabase/migrations and check every table's row count matches.
+# 3. Encrypt with age to the operator's PUBLIC key (GitHub can store the
+#    backup but can't read it), upload as an artifact kept 35 days.
+#
+# Setup (see docs/RUNBOOK_BACKUP.md):
+#   secret   BACKUP_DB_URL         backup_reader session-pooler connection string
+#   variable BACKUP_AGE_RECIPIENT  age public key (age1...); private key stays offline
+#   variable PG_MAJOR              Postgres major version of the Supabase project (e.g. 17)
+
+name: Weekly encrypted backup
+
+on:
+  schedule:
+    # Sundays 08:45 UTC = 2:45 AM CST / 3:45 AM CDT, after the nightly
+    # name clean-up (08:15 UTC).
+    - cron: "45 8 * * 0"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+    services:
+      restoretest:
+        image: postgres:${{ vars.PG_MAJOR || '17' }}
+        env:
+          POSTGRES_PASSWORD: restore-test-only
+          POSTGRES_DB: restoretest
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - name: Check configuration
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          test -n "$BACKUP_DB_URL" || { echo "Missing secret BACKUP_DB_URL"; exit 1; }
+          [[ "$BACKUP_AGE_RECIPIENT" == age1* ]] || { echo "Missing or invalid variable BACKUP_AGE_RECIPIENT"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - name: Install Postgres ${{ env.PG_MAJOR }} client and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" >/dev/null
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+
+      - name: Dump (read-only role)
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+        run: bash scripts/backup/dump.sh "$RUNNER_TEMP/out"
+
+      - name: Restore test
+        env:
+          TEST_DB_URL: postgresql://postgres:restore-test-only@localhost:5432/restoretest
+        run: bash scripts/backup/restore-check.sh "$RUNNER_TEMP/out/backup.dump" "$RUNNER_TEMP/out/counts.txt"
+
+      - name: Encrypt
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          mkdir -p "$RUNNER_TEMP/upload"
+          age -r "$BACKUP_AGE_RECIPIENT" \
+            -o "$RUNNER_TEMP/upload/smoke-backup-$stamp.dump.age" \
+            "$RUNNER_TEMP/out/backup.dump"
+          shred -u "$RUNNER_TEMP/out/backup.dump"
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-backup-${{ env.STAMP }}
+          path: ${{ runner.temp }}/upload/*.age
+          retention-days: 35
+          if-no-files-found: error

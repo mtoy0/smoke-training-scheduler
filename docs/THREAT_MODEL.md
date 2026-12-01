@@ -35,5 +35,8 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 | Elevation of privilege | Client calls `trainer_book` / `trainer_edit_booking` directly to book or rename for others | Functions require trainer role + `aal2`; tested as client and as trainer without 2-step | 7, 8 |
 | Tampering | Client cancels a booking the trainer made for someone else (owner is NULL) | `cancel_booking` uses NULL-safe `IS DISTINCT FROM`; dedicated test, mutation-tested | 8, 10 |
 | Denial of service | App or database outage loses the record of who paid or booked | Stripe + email receipts kept outside the app | 18 |
+| Denial of service | Bad migration, mistaken SQL or account loss wipes bookings | Weekly backup with automatic restore test; restore runbook (ADR-020) | 15 |
+| Info disclosure | Backups leak client and guest names (e.g. once the repo is public) | Encrypted with age to an offline key; read-only backup role; PASS/FAIL-only logs; 35-day expiry | 15, 19 |
+| Tampering | Admin wipes the audit log with a single TRUNCATE | Statement-level BEFORE TRUNCATE block; tested | 11 |
 
 _Review after every phase; add new threats as features are added._

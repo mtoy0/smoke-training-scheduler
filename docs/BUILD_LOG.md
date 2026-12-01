@@ -216,8 +216,35 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - Read the browser's **Issues** tab: it named the exact CSP directive that blocked the page
 - Don't key security settings off an environment variable you don't control; use the framework's own signal
 
+- **Deployed to Netlify** from GitHub (least-privilege GitHub app access: this repo only). Every push to `main` auto-deploys; Netlify's Next.js runtime handles Next 16, Cache Components and `proxy.ts`
+- Netlify env vars: only the three `NEXT_PUBLIC_` values (Supabase URL, publishable key, Turnstile site key). No server secrets in Netlify
+- Turnstile hostnames: `localhost`, `smoke-training-scheduler.netlify.app`, `thesmoketraining.com`, `www.thesmoketraining.com`
+- Supabase Auth: Site URL `https://thesmoketraining.com`; redirect allowlist `https://thesmoketraining.com/**` + `http://localhost:3000/**`
+- Cloudflare DNS (DNS only, not proxied, so Netlify manages TLS): apex flattened CNAME → `apex-loadbalancer.netlify.com`; `www` CNAME → `smoke-training-scheduler.netlify.app`
+- HTTPS: Let's Encrypt certificate auto-issued and auto-renewing; "Always use a secure connection" on (HTTP → HTTPS redirect). App also sends HSTS
+- **Verified live 2026-12-01:** `https://thesmoketraining.com` shows a secure connection; sign-in with CAPTCHA, Book, My bookings, Account and Audit log all work; `http://` and `www` redirect to `https://thesmoketraining.com`
+- Site kept **private** in Netlify (only the team can view) until launch
+
+**Problems / fixes (deploy)**
+- First Netlify build failed (`exit code 2`) while the same build passed locally. The three public keys had been added with "Contains secret values" checked. Netlify won't un-mark a secret, so they were deleted and re-added as non-secret; the next build succeeded. Likely cause: Netlify's secret scanning finding the "secret" values inlined into the page bundle (unconfirmed until the failed log is reviewed)
+- A Supabase key was first pasted into the URL slot; caught by checking the last 4 characters Netlify displays (a URL must end in `.supabase.co`)
+- Netlify's new UI hides "Trigger deploy"; a push to `main` triggers a build instead
+
+**Learned**
+- `NEXT_PUBLIC_` values are public by design; marking them secret in a host doesn't protect them and can break the build. Real protection is RLS + CAPTCHA
+- Verify pasted config by a known shape (prefix/suffix) without exposing the whole value
+
+- **Live headers confirmed** in DevTools on `https://thesmoketraining.com/login`: HSTS (1 year), `X-Frame-Options: DENY`, `nosniff`, production CSP without `unsafe-eval`, Referrer-Policy, no `X-Powered-By`; auth pages served `private, no-store`. Control #12 ✅
+- Console noise reviewed: `manifest.webmanifest 401` is Netlify's private-site protection (browsers fetch manifests without credentials); `solana.js` / `phantom.js` / `evmAsk.js` errors come from a crypto-wallet browser extension, not the app
+
+- **Backups (#15, ADR-020):** read-only `backup_reader` role; `scripts/backup/dump.sh` + `restore-check.sh`; `.github/workflows/backup.yml` (weekly + on demand: dump → restore test → age-encrypt → 35-day artifact); `.gitattributes` keeps scripts LF from Windows; [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md)
+- Verified locally on real Postgres 16: dump → restore (4/4 tables, ID counter preserved) → age round trip; restore test fails on a wrong count and a truncated dump; backup role refused for every write, `auth.users`, `private` functions and booking. Both restore methods (test and Supabase-style `session_replication_role=replica`) give identical counts
+- **Found and fixed:** `TRUNCATE` bypassed the audit log's append-only row trigger. Added a statement-level block + test; mutation test confirms (25/26 without it). Suites now 25 + 45 + 26
+
 **Next**
-- Deploy to Netlify on `thesmoketraining.com`; update Turnstile hostnames and Supabase Site URL / redirect URLs; verify headers on the live site
+- Live backup setup: set `backup_reader` password, GitHub secret/variables, first run, decrypt drill
+- Booking rate limit (#13), uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
+- Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
 ---
 

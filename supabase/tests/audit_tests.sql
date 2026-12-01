@@ -158,6 +158,11 @@ begin
     exception when insufficient_privilege then ok := sqlerrm = 'audit_log_is_append_only'; err := sqlerrm; end;
     res := res || format('%s|Even the admin cannot delete recent audit entries|%s', ok, err);
 
+    ok := false; err := 'no error';
+    begin truncate public.audit_log;
+    exception when insufficient_privilege then ok := sqlerrm = 'audit_log_is_append_only'; err := sqlerrm; end;
+    res := res || format('%s|Even the admin cannot wipe the audit log with TRUNCATE|%s', ok, err);
+
     ---------------------------------------------------- RETENTION
     n := private.purge_booking_details();
     res := res || format('%s|Retention clears bookings from sessions ended 7+ days ago|cleared %s (expect 2)', n = 2, n);

@@ -88,7 +88,12 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 - **Append-only:** no insert/update/delete for API roles; a trigger blocks edits and deletes for everyone, except deleting entries older than 365 days.
 - **Who can read it:** operator with a two-step-verified (`aal2`) session only.
 - **`bookings.details_purged_at`**: set when the daily job clears `booker_name` and `guest_names`, 7 days after the session ends. Name rules (guest count, booker required) apply only before this.
-- **Proof:** `supabase/tests/audit_tests.sql`, expect 25/25 PASS.
+- **Append-only also covers `TRUNCATE`** (statement-level trigger, migration `20261201065000`).
+- **Proof:** `supabase/tests/audit_tests.sql`, expect 26/26 PASS.
+
+## Backups (Phase 6, ADR-020)
+- Role **`backup_reader`**: SELECT on `profiles`, `sessions`, `bookings`, `audit_log` through read-all RLS policies scoped to that role. Nothing else. Password set manually, never in Git.
+- Weekly encrypted data-only dump with an automatic restore test; see [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md).
 
 ## Who can do what (Phase 3, ADR-014)
 | | Profiles | Sessions | Bookings |

@@ -132,3 +132,14 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - **Domain:** `thesmoketraining.com` (Cloudflare Registrar, DNSSEC, WHOIS redaction). Netlify hosts the site; Cloudflare runs DNS. Launches on the domain directly.
 - **Consequences:** Verified locally: headers present, login/forgot-password load with no CSP violations in a headless browser; signed-in pages, booking, cancel and the audit log work in Chrome. Re-check on the live site with securityheaders.com and the ZAP scan.
 
+## ADR-020: Weekly encrypted backups with an automatic restore test
+- **Context:** Control #15. The Supabase free tier has no backups or point-in-time restore; one bad migration, mistaken SQL or account problem could lose every booking. A backup that has never been restored isn't proof of anything.
+- **Decision:**
+  - **GitHub Actions, weekly** (Sundays 08:45 UTC, after the nightly name clean-up) and on demand. Data-only dump of `profiles`, `sessions`, `bookings`, `audit_log`; the schema comes from `supabase/migrations`.
+  - **Least-privilege login:** a dedicated `backup_reader` role (migration `20261201070000`): SELECT on the four tables via read-all RLS policies scoped to that role only. No writes, no `auth` schema, no `private` functions. Password set by hand in Supabase and stored only as a GitHub secret, never in Git.
+  - **Restore test every run:** the dump is loaded into a throwaway Postgres rebuilt from the migrations; the run fails unless every table's row count matches. Logs show only PASS/FAIL (logs become public with the repo).
+  - **Encryption:** `age` to the operator's public key; the private key stays in the operator's password manager. GitHub stores backups it cannot read.
+  - **Retention:** artifacts kept 35 days (5 weekly copies). Recovery point: up to 7 days.
+  - **Found while designing restore:** `TRUNCATE` bypassed the audit log's row-level append-only trigger. Added a statement-level `BEFORE TRUNCATE` block (migration `20261201065000`) and a test; mutation-tested.
+- **Consequences:** `auth.users` isn't backed up (Supabase-managed; on total project loss clients re-register). Encrypted backups can contain names for up to ~6 weeks, which extends ADR-008's in-app 7-day window; acceptable because they're encrypted and auto-expire. Restore steps in [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md).
+
