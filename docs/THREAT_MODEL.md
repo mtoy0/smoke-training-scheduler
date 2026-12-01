@@ -21,7 +21,9 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 | Info disclosure | Client A reads Client B's data through the API | RLS on every table, cross-account test | 8 |
 | Info disclosure | Leaked service_role key | Never in browser or repo; push protection | 2 |
 | Denial of service | Bot spams bookings | Rate limiting, CAPTCHA | 13 |
-| Elevation of privilege | Client reaches /admin | Server-side role checks + RLS | 7, 8 |
+| Elevation of privilege | Client reaches /admin or calls the API directly for other clients' data | RLS + column grants in the database (ADR-014); 25/25 automated tests | 7, 8 |
+| Elevation of privilege | Stolen trainer password used against the API | Trainer policies require an `aal2` session in the database, not only in the app | 6, 8 |
+| Tampering | Client edits their own role, marks themselves attended, or deletes bookings | No update grant on `role`; trainer-only booking updates; no DELETE grants | 7, 8 |
 | Elevation of privilege | Signup request sends `role: trainer` in metadata | Signup trigger hard-codes `role = 'client'` | 7 |
 | Spoofing | Phishing via open redirect: `/login?next=https://evil.com` | `next` only accepts same-site paths | 9 |
 | Info disclosure | Login or forgot-password form reveals which emails have accounts | Same error for wrong email or password; forgot-password always says "if an account exists" | 6 |

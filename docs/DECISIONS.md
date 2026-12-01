@@ -73,3 +73,14 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
 - **Decision:** TOTP authenticator codes are **required** for `trainer` and `operator` (forced setup before they can reach anything else, code on every sign-in) and **optional** for clients. Email codes are **not** used as a second factor, because the password can already be reset by email; one compromised inbox would defeat both steps. SMS is not used (weaker, Pro-only). Passkeys (Face ID / fingerprint) are the planned easier option once Supabase support is stable.
 - **Consequences:** A stolen staff password alone can't open the dashboard. Clients keep a simple login. The check runs in the app now (`requireUser` in `src/lib/mfa.ts`); Phase 3 RLS policies will also require `aal2` for staff access, so skipping the UI won't help.
 
+## ADR-014: Access rules enforced in the database
+- **Context:** The Supabase Data API is public; the publishable key ships to every browser. Anything the app hides but the database allows is reachable by calling the API directly.
+- **Decision:** Every rule lives in Postgres as a column-level GRANT plus an RLS policy, written as a migration:
+  - **Client:** read/edit own profile (name and phone only; `role` has no update grant), see scheduled sessions, see own bookings. No direct booking inserts; booking goes through a locked function in Phase 4.
+  - **Trainer:** all profiles, sessions and bookings, **only when the session is `aal2`** (two-step verified). Password-only trainer sessions get client-level access.
+  - **Operator:** own profile only, no client data (least privilege; operator runs security, not the business).
+  - **Logged out:** nothing.
+  - No DELETE grants anywhere: sessions and bookings are cancelled, not deleted.
+  - Helper functions (`current_app_role`, `is_trainer`) live in a non-exposed `private` schema, `security definer` with an empty `search_path`.
+- **Consequences:** Skipping the UI gains nothing. Rules are reviewable in Git and proven by `supabase/tests/rls_tests.sql`, which runs as each role inside a rolled-back transaction and must stay 25/25 PASS after every schema change.
+

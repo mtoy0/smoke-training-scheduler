@@ -70,6 +70,17 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 ```
 **Result on 2026-11-30:** query 1 returned `true` for `bookings`, `profiles`, `sessions`; query 2 returned **0 rows**.
 
+## Who can do what (Phase 3, ADR-014)
+| | Profiles | Sessions | Bookings |
+|---|---|---|---|
+| **Client** | Read own; edit own name/phone (never role) | See scheduled | See own only |
+| **Trainer, 2-step verified** | See all | Create, edit, cancel | See all; check in / no-show / cancel |
+| **Trainer, password only** | Own only | Like a client | Own only |
+| **Operator** | Own only | Like a client | Own only |
+| **Logged out** | Nothing | Nothing | Nothing |
+
+**Proof:** run `supabase/tests/rls_tests.sql` in the SQL Editor (choose **Run without RLS** at the prompt; the warnings refer to the test's own temp results table, and every change is rolled back). Expect 25 rows, all PASS. Result 2026-11-30: **25/25 PASS**.
+
 ## Not stored (data minimization, control #5)
 
 | Data | Why not |
@@ -81,7 +92,7 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 
 ## Later phases
 - **Phase 2:** profile auto-created on signup, with role forced to `client`
-- **Phase 3:** RLS policies and API grants; cross-account access test
+- ~~**Phase 3:** RLS policies and API grants; cross-account access test~~ (done 2026-11-30)
 - **Phase 4:** atomic, row-locked booking function enforcing `capacity` (control #10)
 - **Phase 5:** audit log table (control #11)
 - **Later:** session packs, reminders, retention cleanup of past bookings (ADR-008)

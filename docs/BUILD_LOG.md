@@ -131,6 +131,31 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-11-30 — Phase 3: Access rules
+**Done**
+- Migration `20261201020000_access_rules.sql`: column-level grants + RLS policies for profiles, sessions, bookings (ADR-014)
+- Trainer access requires `aal2` (two-step verified) in the database; operator gets no client data; no DELETE anywhere; no direct booking inserts
+- Test script `supabase/tests/rls_tests.sql`: creates 4 throwaway users, acts as each role, scores 25 checks, rolls everything back
+- Verified before pushing: ran all migrations + tests on a local Postgres (25/25), then **mutation-tested** by deliberately breaking two rules; 6 tests failed as expected, and nothing was left behind
+- Pushed to Supabase and ran the tests on the live database: **25/25 PASS**
+
+**Problems / fixes**
+- First local run showed 0/25: every check was correct, but the scorer compared against `'true'` while Postgres formats booleans as `'t'`. Fixed the scorer
+- `Set-Clipboard` didn't copy the script; used Notepad (Ctrl+A, Ctrl+C) instead
+- SQL Editor warned "destructive operations" and "table without RLS": both refer to the test's own temp table and rolled-back test data; chose **Run without RLS**
+
+**Security check result**
+- Control #8 ✅ (25/25 on live database)
+
+**Learned**
+- A security test is only trustworthy if you've seen it fail: mutation testing proves the tests can catch a broken rule
+- Enforce rules where the data lives; the UI is just convenience
+
+**Next**
+- Phase 4: booking flow with an atomic, seat-limited booking function (control #10), client booking screen, trainer dashboard
+
+---
+
 ## YYYY-MM-DD — Phase N: title
 **Done**
 -

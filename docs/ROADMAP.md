@@ -7,8 +7,8 @@ Eight phases (0–7). Each phase ends with a security check before moving on. Co
 | **0** | Setup: tools, repo, accounts, MFA, signed commits, Dependabot | #1, #2, #3, #20 | ✅ Done 2026-11-30 (business Gmail and Stripe wait for the trainer) |
 | **1** | Data model: `profiles`, `sessions`, `bookings`; RLS deny-by-default; schema as migrations | #4, #5, #8 (partial) | ✅ Done 2026-11-30 (commit `867c066`) |
 | **2** | Sign-up and login, CAPTCHA, trainer/operator MFA, profile auto-created with role forced to `client`, forgot password, app connected via `.env.local` | #6, #7 | ✅ Done 2026-11-30 (cross-device email links moved to Phase 6) |
-| **3** | Access rules: RLS policies and API grants per table; staff policies require MFA (`aal2`); test proving Client A can't read Client B | #8 | ⬜ Next |
-| **4** | Booking: client booking screen, trainer dashboard, server-side validation, atomic seat-limit booking (no overbooking under simultaneous clicks) | #9, #10 | ⬜ |
+| **3** | Access rules: RLS policies and API grants per table; staff policies require MFA (`aal2`); test proving Client A can't read Client B | #8 | ✅ Done 2026-11-30 (25/25 RLS tests pass) |
+| **4** | Booking: client booking screen, trainer dashboard, server-side validation, atomic seat-limit booking (no overbooking under simultaneous clicks) | #9, #10 | ⬜ Next |
 | **5** | Audit log, out-of-band email receipts, data retention cleanup | #11, #18, #19 | ⬜ |
 | **6** | Launch hardening: security headers, rate limiting, error monitoring and uptime alerts, backups with a tested restore, OWASP ZAP scan, **custom SMTP on the trainer's domain for auth and receipt emails** (built-in sender is capped at 2/hour, and email templates can't be edited without it), then switch confirm/reset templates to `token_hash` links so they work on any device; **go live on Netlify** | #12–#16 | ⬜ |
 | **7** | Incident response one-pager, final review, make the repo public (turn on push protection) | #17, #2 | ⬜ |
