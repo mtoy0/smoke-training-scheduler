@@ -203,6 +203,24 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-12-01 — Phase 6: Launch hardening (in progress)
+**Done**
+- Bought `thesmoketraining.com` on Cloudflare Registrar (at-cost, same renewal price); WHOIS redaction on, DNSSEC enabled, auto-renew on. Mason keeps the domain (ADR-009 update)
+- Security headers + CSP in `next.config.ts` (ADR-019). Headless-browser check: no CSP violations on public pages. Manual check in Chrome: sign-in, Book, My bookings, Account, Audit log all work; a cancel showed up in the audit log immediately, with no names
+
+**Problems / fixes**
+- Pages hung on "Rendering": the CSP blocked `eval`, which Next.js dev mode needs. The config picked dev vs production from `NODE_ENV`, which came out as production on the laptop. Switched to the Next.js phase (`PHASE_DEVELOPMENT_SERVER`); reproduced with `NODE_ENV=production next dev` to confirm the fix
+- First load of each page in dev is slow (on-demand compile); not a bug
+
+**Learned**
+- Read the browser's **Issues** tab: it named the exact CSP directive that blocked the page
+- Don't key security settings off an environment variable you don't control; use the framework's own signal
+
+**Next**
+- Deploy to Netlify on `thesmoketraining.com`; update Turnstile hostnames and Supabase Site URL / redirect URLs; verify headers on the live site
+
+---
+
 ## YYYY-MM-DD — Phase N: title
 **Done**
 -

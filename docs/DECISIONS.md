@@ -52,6 +52,7 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
 - **Context:** The business Gmail holds client signup records, and Stripe holds payments, payouts and tax information. Mason runs the app as a paid service.
 - **Decision:** The business Gmail and Stripe accounts are created in the trainer's name and owned by him. Mason gets access to the Gmail through **Gmail delegation** (no shared password) and limited access to Stripe as a team member. Infrastructure accounts (GitHub, Supabase, Netlify) are run by Mason as operator.
 - **Consequences:** The trainer keeps control of his business data and money if the arrangement ends. No password sharing. Access can be revoked per person. Requires the trainer to be present for setup.
+- **Update (2026-12-01):** The domain `thesmoketraining.com` is registered by **Mason** on Cloudflare Registrar and stays in Mason's account (operator-run service). WHOIS redaction on, DNSSEC enabled, auto-renew on; the Cloudflare account must have TOTP 2-step login. Business Gmail and payment accounts stay trainer-owned. To do: a written agreement with the trainer on what happens to the domain if the arrangement ends.
 
 ## ADR-010: Database schema as versioned migrations (Supabase CLI)
 - **Context:** Schema changes can be made by clicking in the Supabase dashboard, but those changes leave no history and can't be reviewed or reproduced.
@@ -121,4 +122,13 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - **Operator only, two-step verified** (`private.is_operator()` requires `aal2`). The trainer can't read it (ADR-005: separation of duties). Operator screen: `/audit`, last 200 entries.
   - **Name clean-up:** a daily job (pg_cron, 2:15 AM Central) clears `booker_name` and `guest_names` on bookings whose session ended **7+ days** ago, and stamps `details_purged_at`. The 7 days give the trainer time to sort out payments and no-shows. Date, party size, status, payment and the client account link stay for stats. The same job deletes audit entries older than a year, and logs one summary entry per run.
 - **Consequences:** Name checks on `bookings` are relaxed only for cleared rows. The trainer dashboard only lists upcoming slots, so cleared names never show there. Proven by `supabase/tests/audit_tests.sql` (25 checks), mutation-tested with 7 deliberate breaks (no tamper trigger, open policy, operator without `aal2`, names in the log, too-early clean-up, per-row clean-up logging, missing cancel action); each failed the matching tests.
+
+## ADR-019: Security headers and the launch domain
+- **Context:** Control #12. Browsers enforce protections only when the site asks for them. The app is about to go public on Netlify.
+- **Decision:**
+  - **Headers on every response** (`next.config.ts`): Content-Security-Policy, `X-Frame-Options: DENY` + `frame-ancestors 'none'` (no clickjacking), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a Permissions-Policy that turns off camera, mic, location and payment APIs, `Cross-Origin-Opener-Policy: same-origin`, HSTS (1 year, production only), and no `X-Powered-By`.
+  - **CSP allowlist:** scripts only from the site itself and Cloudflare Turnstile; frames only Turnstile; API calls only to the site and the Supabase project; no plugins (`object-src 'none'`); forms post only to the site; `<base>` locked.
+  - **Known gap:** `script-src` allows `'unsafe-inline'` because Next.js inlines its bootstrap scripts. A nonce-based CSP would close it but forces every page to render per request; revisit after launch. `'unsafe-eval'` is allowed **only in `next dev`**, detected from the Next.js phase (not `NODE_ENV`, which differed on the dev laptop and broke page loading).
+  - **Domain:** `thesmoketraining.com` (Cloudflare Registrar, DNSSEC, WHOIS redaction). Netlify hosts the site; Cloudflare runs DNS. Launches on the domain directly.
+- **Consequences:** Verified locally: headers present, login/forgot-password load with no CSP violations in a headless browser; signed-in pages, booking, cancel and the audit log work in Chrome. Re-check on the live site with securityheaders.com and the ZAP scan.
 
