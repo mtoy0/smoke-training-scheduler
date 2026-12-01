@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Paths that require a logged-in user.
-const PROTECTED_PATHS = ["/account", "/reset-password"];
+const PROTECTED_PATHS = ["/account", "/reset-password", "/mfa"];
 
 // Runs before every matched request:
 //  1. refreshes the Supabase session cookie so it doesn't expire mid-visit

@@ -13,7 +13,8 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 ## Threats and mitigations
 | STRIDE | Threat | Mitigation | Control # |
 |---|---|---|---|
-| Spoofing | Credential stuffing on login | CAPTCHA, rate limits, trainer MFA | 6, 13 |
+| Spoofing | Credential stuffing on login | CAPTCHA (server-enforced), rate limits, required TOTP for staff | 6, 13 |
+| Spoofing | Stolen trainer/operator password | Required TOTP second step; email not used as second factor (inbox already resets the password) | 6 |
 | Tampering | Client edits their role in user metadata | Roles stored server-side only | 7 |
 | Tampering | Booking past seat limit via concurrent requests | Locked Postgres function | 10 |
 | Repudiation | "I never cancelled that" | Audit log of booking changes | 11 |

@@ -53,7 +53,14 @@ export function LoginForm({ next }: { next?: string }) {
             setMessage({ kind: "error", text: "Invalid email or password." });
           }
         } else {
-          router.replace(safeNextPath(next));
+          // If this account has two-step login, ask for the code next.
+          const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+          const dest = safeNextPath(next);
+          if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+            router.replace(`/mfa?next=${encodeURIComponent(dest)}`);
+          } else {
+            router.replace(dest);
+          }
           router.refresh();
           return;
         }

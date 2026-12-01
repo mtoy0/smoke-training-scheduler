@@ -11,6 +11,17 @@ How sign-up, login and sessions work, and the security decision behind each piec
 6. **Sign out:** a Server Action ends the session and returns to `/login`.
 7. **Forgot password:** `/forgot-password` takes an email + CAPTCHA and always answers "If an account exists, we sent a link" (no account enumeration). The email link goes through `/auth/confirm?next=/reset-password`, which signs the user in for the reset. `/reset-password` (protected by the proxy) sets the new password and redirects to My account. The link expires in 15 minutes.
 
+## Two-step login (MFA)
+- **Who:** required for `trainer` and `operator`, optional for clients (ADR-013).
+- **Setup:** `/account/security` creates a TOTP factor and shows a QR code (or a setup key to paste on a phone), then verifies the first code. Half-finished setups are removed first, so the 2-factor limit isn't hit.
+- **Sign-in:** after the password, if the account has a factor, the user goes to `/mfa` for the 6-digit code. A password reset doesn't skip it.
+- **Enforcement:** `requireUser()` in `src/lib/mfa.ts` runs on protected pages:
+  - not signed in → `/login`
+  - has a factor but no code yet (session `aal1`) → `/mfa`
+  - staff role with no factor → forced setup at `/account/security`
+  - Factors are read with `listFactors()` (fresh from the server). The AAL "nextLevel" from the session cookie can be stale right after setup and caused a redirect loop.
+- **Roles** are only changed by an admin in SQL, e.g. `update public.profiles set role = 'operator' where id = (select id from auth.users where email = '...');`
+
 ## Layers of protection on `/account`
 | Layer | Where | What it does |
 |---|---|---|
@@ -44,6 +55,6 @@ Supabase only sends email links back to URLs on its allowlist (Authentication �
 
 ## Still to do in Phase 2
 - Confirmation email template: link to `/auth/confirm?token_hash=...` so it works when opened on a different device than the one used to sign up
-- Require MFA for trainer and operator accounts
+- ~~Require MFA for trainer and operator accounts~~ (done 2026-11-30)
 - Test: a signup that sends `role: trainer` still becomes `client`
 - ~~Forgot password~~ (done 2026-11-30)

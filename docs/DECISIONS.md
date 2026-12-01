@@ -67,3 +67,9 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
 - **Context:** A rectangle glitch appeared on an AMD laptop in Chrome. Testing was confused because a file-sync problem left the laptop running a mix of old and new code. The clearest signal: the rectangle appeared exactly when the Cloudflare CAPTCHA iframe loaded.
 - **Decision:** (1) The CAPTCHA runs on submit and stays invisible unless Cloudflare needs interaction, so no iframe loads with the page. (2) The WebGL smoke stays on desktop but is non-interactive, uses high precision and a sine-free hash, clamps its output, and hides itself on any GPU error or context loss. (3) Phones, small screens and devices without WebGL get a plain-CSS smoke instead. (4) The sign's red light is a CSS layer, not part of the shader. Effects are never allowed to block or break the login.
 - **Consequences:** The desktop look is kept, with a reliable fallback everywhere else. Every file sent to the laptop is now verified byte-for-byte after writing.
+
+## ADR-013: Two-step login policy
+- **Context:** The trainer and operator can see or manage every client's data. Clients mostly book from phones and shouldn't face extra friction.
+- **Decision:** TOTP authenticator codes are **required** for `trainer` and `operator` (forced setup before they can reach anything else, code on every sign-in) and **optional** for clients. Email codes are **not** used as a second factor, because the password can already be reset by email; one compromised inbox would defeat both steps. SMS is not used (weaker, Pro-only). Passkeys (Face ID / fingerprint) are the planned easier option once Supabase support is stable.
+- **Consequences:** A stolen staff password alone can't open the dashboard. Clients keep a simple login. The check runs in the app now (`requireUser` in `src/lib/mfa.ts`); Phase 3 RLS policies will also require `aal2` for staff access, so skipping the UI won't help.
+

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import Link from "next/link";
 import { NeonSign } from "@/components/neon-sign";
+import { requireUser } from "@/lib/mfa";
 import { signOut } from "./actions";
 
 export const metadata: Metadata = { title: "My account | The Smoke Training" };
@@ -19,21 +19,9 @@ export default function AccountPage() {
 }
 
 async function AccountDetails() {
-  const supabase = await createClient();
-
-  // getUser() checks the session with Supabase Auth, so a forged or
-  // revoked session cookie is rejected.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/account");
-
-  // RLS only lets a user read their own profile row.
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, role")
-    .eq("id", user.id)
-    .single();
+  // Checks the session with Supabase Auth, enforces two-step login for
+  // trainer/operator, and reads the profile (RLS: own row only).
+  const { user, profile, mfa } = await requireUser("/account");
 
   return (
     <div className="flex w-full max-w-md flex-col gap-5 rounded-lg border border-white/10 bg-black/70 p-6 md:p-7">
@@ -45,6 +33,13 @@ async function AccountDetails() {
         <dd>{user.email}</dd>
         <dt className="text-zinc-500">Role</dt>
         <dd>{profile?.role ?? "unknown"}</dd>
+        <dt className="text-zinc-500">Two-step login</dt>
+        <dd>
+          {mfa.hasFactor ? "On" : "Off"}{" "}
+          <Link href="/account/security" className="text-zinc-400 underline-offset-4 hover:text-white hover:underline">
+            {mfa.hasFactor ? "(manage)" : "(turn on)"}
+          </Link>
+        </dd>
       </dl>
       <form action={signOut}>
         <button

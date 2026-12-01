@@ -94,8 +94,11 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - **End-to-end tests passed (2026-11-30):** `/account` redirects logged-out users to `/login?next=/account`; sign-in with the on-submit CAPTCHA lands on My account showing name, email and role `client`; Sign out returns to `/login`, and `/account` then redirects to login again; direct API sign-in without a CAPTCHA token returns `400 captcha_failed`
 
 - Forgot-password flow: `/forgot-password` (CAPTCHA, generic response) → email link → `/reset-password` (protected) → My account. Added `http://localhost:3000/**` to Supabase Redirect URLs. Tested end to end with a real reset email
+- Two-step login (TOTP): required for trainer/operator, optional for clients (ADR-013). Promoted my account to `operator` in SQL; forced setup appeared, QR scanned, code required on next sign-in. Tested end to end
 
 **Problems / fixes**
+- After MFA setup, My account kept redirecting to setup: the AAL `nextLevel` came from the user cached in the session cookie (stale). Switched to `listFactors()`
+- Next.js 16 error `Date.now() while prerendering` on auth pages: added `await connection()` so they always render per request
 - Typed the wildcard redirect into **Site URL** (which can't contain wildcards) instead of **Redirect URLs**; moved it
 - `next build` failed: `/login` read `searchParams` outside `<Suspense>` (Next.js 16 Cache Components). Fixed before handover
 - CAPTCHA box didn't appear: `.env.local` still had the placeholder text in front of the site key. Found by inspecting the file; the remote tools refuse to write `.env` files, so the line was fixed by hand

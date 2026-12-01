@@ -7,7 +7,7 @@ Eight phases (0–7). Each phase ends with a security check before moving on. Co
 | **0** | Setup: tools, repo, accounts, MFA, signed commits, Dependabot | #1, #2, #3, #20 | ✅ Done 2026-11-30 (business Gmail and Stripe wait for the trainer) |
 | **1** | Data model: `profiles`, `sessions`, `bookings`; RLS deny-by-default; schema as migrations | #4, #5, #8 (partial) | ✅ Done 2026-11-30 (commit `867c066`) |
 | **2** | Sign-up and login, CAPTCHA, trainer/operator MFA, profile auto-created with role forced to `client`, app connected via `.env.local` | #6, #7 | ⬜ Next |
-| **3** | Access rules: RLS policies and API grants per table; test proving Client A can't read Client B | #8 | ⬜ |
+| **3** | Access rules: RLS policies and API grants per table; staff policies require MFA (`aal2`); test proving Client A can't read Client B | #8 | ⬜ |
 | **4** | Booking: client booking screen, trainer dashboard, server-side validation, atomic seat-limit booking (no overbooking under simultaneous clicks) | #9, #10 | ⬜ |
 | **5** | Audit log, out-of-band email receipts, data retention cleanup | #11, #18, #19 | ⬜ |
 | **6** | Launch hardening: security headers, rate limiting, error monitoring and uptime alerts, backups with a tested restore, OWASP ZAP scan, **custom SMTP for auth and receipt emails** (Supabase's built-in sender is capped at 2/hour); **go live on Netlify** | #12–#16 | ⬜ |
