@@ -85,7 +85,7 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
-## 2026-11-30 — Phase 2: Sign-up and login (in progress)
+## 2026-11-30 — Phase 2: Sign-up and login
 **Done**
 - Signup trigger forces `role = 'client'`; verified a real signup created `Mason Toy | client`
 - Auth settings hardened (email confirmation, 12-char passwords, 15-min OTP/link expiry, TOTP MFA available, max 2 factors)
@@ -95,6 +95,8 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 - Forgot-password flow: `/forgot-password` (CAPTCHA, generic response) → email link → `/reset-password` (protected) → My account. Added `http://localhost:3000/**` to Supabase Redirect URLs. Tested end to end with a real reset email
 - Two-step login (TOTP): required for trainer/operator, optional for clients (ADR-013). Promoted my account to `operator` in SQL; forced setup appeared, QR scanned, code required on next sign-in. Tested end to end
+
+- Phase 2 complete except cross-device email links: Supabase only allows editing email templates with custom SMTP, so that moved to Phase 6
 
 **Problems / fixes**
 - After MFA setup, My account kept redirecting to setup: the AAL `nextLevel` came from the user cached in the session cookie (stale). Switched to `listFactors()`

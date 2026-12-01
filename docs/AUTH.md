@@ -54,7 +54,10 @@ Email confirmation on, 12-character minimum with complexity, current password re
 Supabase only sends email links back to URLs on its allowlist (Authentication → URL Configuration → Redirect URLs). Development: `http://localhost:3000/**`. This stops a crafted reset link from sending a user's session to another site. Add the production domain at launch; Site URL stays a single address with no wildcards.
 
 ## Still to do in Phase 2
-- Confirmation email template: link to `/auth/confirm?token_hash=...` so it works when opened on a different device than the one used to sign up
+- Cross-device email links: **blocked until custom SMTP** (Supabase locks template editing on the built-in sender). Moved to Phase 6. Templates to use then:
+  - Confirm signup: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/account`
+  - Reset password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
+  - Until then, links work only in the browser that started the signup/reset (PKCE)
 - ~~Require MFA for trainer and operator accounts~~ (done 2026-11-30)
 - Test: a signup that sends `role: trainer` still becomes `client`
 - ~~Forgot password~~ (done 2026-11-30)
