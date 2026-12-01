@@ -112,3 +112,13 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - Only names are stored for these bookings, no phone or email (data minimization). Retention clean-up in Phase 5 clears `booker_name` with `guest_names`.
 - **Consequences:** `bookings.client_id` is now nullable, with a check that every booking has an account or a name. This exposed a latent bug: `cancel_booking` compared `client_id <> caller`, which is NULL (not true) for a no-account booking, so a client could have cancelled one. Fixed with `IS DISTINCT FROM`, caught by a new test, and mutation-tested (reverting the fix fails exactly that test). `booking_tests.sql` grows to 45 checks.
 
+## ADR-018: Audit log and automatic name clean-up
+- **Context:** Control #11 needs a record of who changed what ("I never cancelled that"). ADR-008 says booking details shouldn't outlive the session. The two pull against each other: a log that copies names would keep them forever.
+- **Decision:**
+  - **Audit log in the database, written by triggers** on `bookings`, `sessions` and `profiles`. Every change is recorded no matter which path made it (app, function, or admin in SQL). Each entry holds time, who (`actor_id`, role, or `system`), action and what changed (old → new for status, payment, party size, role, slot time).
+  - **No names or phone numbers in the log.** It records *that* names changed (`names_changed: true`), not the names.
+  - **Append-only:** no API role can insert, edit or delete entries; a trigger blocks edits and deletes even for the database admin. Only entries over 365 days old can be deleted.
+  - **Operator only, two-step verified** (`private.is_operator()` requires `aal2`). The trainer can't read it (ADR-005: separation of duties). Operator screen: `/audit`, last 200 entries.
+  - **Name clean-up:** a daily job (pg_cron, 2:15 AM Central) clears `booker_name` and `guest_names` on bookings whose session ended **7+ days** ago, and stamps `details_purged_at`. The 7 days give the trainer time to sort out payments and no-shows. Date, party size, status, payment and the client account link stay for stats. The same job deletes audit entries older than a year, and logs one summary entry per run.
+- **Consequences:** Name checks on `bookings` are relaxed only for cleared rows. The trainer dashboard only lists upcoming slots, so cleared names never show there. Proven by `supabase/tests/audit_tests.sql` (25 checks), mutation-tested with 7 deliberate breaks (no tamper trigger, open policy, operator without `aal2`, names in the log, too-early clean-up, per-row clean-up logging, missing cancel action); each failed the matching tests.
+

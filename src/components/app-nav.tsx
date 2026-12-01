@@ -8,6 +8,7 @@ export function AppNav({ role }: { role?: string | null }) {
       {role === "trainer" && <Link href="/trainer" className={link}>Dashboard</Link>}
       <Link href="/book" className={link}>Book</Link>
       <Link href="/bookings" className={link}>My bookings</Link>
+      {role === "operator" && <Link href="/audit" className={link}>Audit log</Link>}
       <Link href="/account" className={link}>Account</Link>
     </nav>
   );

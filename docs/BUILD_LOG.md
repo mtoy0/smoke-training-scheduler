@@ -174,9 +174,32 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - Trainer request: book for people who text him and fix names. Added ADR-017, migration `20261201050000_trainer_bookings.sql` (`booker_name`, nullable `client_id`, `trainer_book`, `trainer_edit_booking`), Dashboard "+ Add booking" and "Edit names / party"
 - Found and fixed a latent bug before it could matter: `cancel_booking` used `<>`, which returns NULL for a no-owner booking, so a client could have cancelled the trainer's booking. Now `IS DISTINCT FROM`. Local: 25/25 + 45/45; reverting the fix fails exactly the new test; removing the trainer check fails 8
 
+- Pushed and tried as trainer; committed and pushed all Phase 4 work as `ad9c70f` (signed, Verified)
+
+**Learned**
+- Making a column nullable can silently change security checks: `NULL <> x` is NULL, not true. Search for every comparison on the column
+- Re-check the access tests every time the model changes; the test caught what code review missed
+
+---
+
+## 2026-12-01 — Phase 5: Audit log and retention (in progress)
+**Done**
+- ADR-018. Migration `20261201060000_audit_and_retention.sql`: `audit_log` table, triggers on bookings/sessions/profiles, append-only protection, operator-only (`aal2`) read policy, `details_purged_at` on bookings, daily pg_cron job that clears names 7 days after the session and deletes audit entries older than a year
+- Operator **Audit log** screen (`/audit`), nav link for operator
+- New `supabase/tests/audit_tests.sql` (25 checks). Local: 25/25 + 45/45 + 25/25
+- Mutation test: 7 deliberate breaks, each failed the matching tests
+
+**Learned**
+- An audit log and a retention policy conflict unless the log is designed to hold no personal data
+- Put the log in triggers, not app code: it can't be skipped by calling the API directly or by editing in SQL
+
+- Pushed 2026-12-01. `cron.job` shows `purge-booking-details | 15 8 * * *`. Live results: `audit_tests.sql` **25/25**, `booking_tests.sql` **45/45**, `rls_tests.sql` **25/25**
+
+**Security check result**
+- Control #10 ✅, #11 ✅, #19 🟨 (app side done; Gmail receipt purge waits for the business Gmail)
+
 **Next**
-- Push the trainer-bookings migration and rerun both tests live (expect 25 + 45)
-- Try the screens end to end as trainer and client, including phone width
+- Receipts (#18) once the business Gmail exists and Phase 6 email sending is set up
 
 ---
 

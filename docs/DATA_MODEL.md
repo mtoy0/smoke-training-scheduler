@@ -83,6 +83,13 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 - **Trainer bookings (ADR-017):** `trainer_book(slot, name, party_size, guest_names)` books for someone who texted (no account); `trainer_edit_booking(booking, name, party_size, guest_names)` fixes names or party size on any booking, with the same seat rules. Both require trainer + `aal2`.
 - **Proof:** `supabase/tests/booking_tests.sql`, expect 45/45 PASS.
 
+## Audit log and retention (Phase 5, ADR-018)
+- **`audit_log`**: `at`, `actor_id` (null = admin/signup/scheduled job), `actor_role`, `action` (e.g. `booking.cancelled`, `profile.role_changed`, `retention.purged`), `record_id`, `details` (what changed, old → new). Written only by triggers; never contains names or phone numbers.
+- **Append-only:** no insert/update/delete for API roles; a trigger blocks edits and deletes for everyone, except deleting entries older than 365 days.
+- **Who can read it:** operator with a two-step-verified (`aal2`) session only.
+- **`bookings.details_purged_at`**: set when the daily job clears `booker_name` and `guest_names`, 7 days after the session ends. Name rules (guest count, booker required) apply only before this.
+- **Proof:** `supabase/tests/audit_tests.sql`, expect 25/25 PASS.
+
 ## Who can do what (Phase 3, ADR-014)
 | | Profiles | Sessions | Bookings |
 |---|---|---|---|

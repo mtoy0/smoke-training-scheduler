@@ -17,7 +17,10 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 | Spoofing | Stolen trainer/operator password | Required TOTP second step; email not used as second factor (inbox already resets the password) | 6 |
 | Tampering | Client edits their role in user metadata | Roles stored server-side only | 7 |
 | Tampering | Booking past seat limit via concurrent requests | Locked Postgres function | 10 |
-| Repudiation | "I never cancelled that" | Audit log of booking changes | 11 |
+| Repudiation | "I never cancelled that" | Trigger-written audit log of every booking, slot and role change, with who and when (ADR-018) | 11 |
+| Tampering | Someone with database access edits or deletes audit entries to hide a change | Append-only trigger blocks edits/deletes even for the admin; no API write grants; tested | 11 |
+| Info disclosure | Audit log or old bookings keep client and guest names forever | Log stores "names changed", never names; names cleared 7 days after the session; log entries deleted after a year | 5, 19 |
+| Info disclosure | Trainer or a stolen staff password reads the audit trail | Audit log readable only by the operator with a two-step-verified session | 6, 11 |
 | Info disclosure | Client A reads Client B's data through the API | RLS on every table, cross-account test | 8 |
 | Info disclosure | Leaked service_role key | Never in browser or repo; push protection | 2 |
 | Denial of service | Bot spams bookings | Rate limiting, CAPTCHA | 13 |
