@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { TURNSTILE_SITE_KEY } from "@/lib/env";
@@ -135,6 +136,11 @@ export function LoginForm({ next }: { next?: string }) {
           minLength={12}
           required
         />
+        {mode === "signin" && (
+          <Link href="/forgot-password" className="self-end text-xs text-zinc-400 hover:text-white hover:underline">
+            Forgot password?
+          </Link>
+        )}
         {mode === "signup" && (
           <span className="text-xs text-zinc-500">
             At least 12 characters, with upper and lower case letters, a number and a symbol.

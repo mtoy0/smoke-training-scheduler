@@ -9,6 +9,7 @@ How sign-up, login and sessions work, and the security decision behind each piec
 4. **Sign in:** email + password + CAPTCHA. A wrong email and a wrong password show the same message ("Invalid email or password") so the form doesn't reveal which emails have accounts.
 5. **Session:** stored in cookies by `@supabase/ssr` so server-rendered pages know who's logged in. `src/proxy.ts` refreshes it on every request.
 6. **Sign out:** a Server Action ends the session and returns to `/login`.
+7. **Forgot password:** `/forgot-password` takes an email + CAPTCHA and always answers "If an account exists, we sent a link" (no account enumeration). The email link goes through `/auth/confirm?next=/reset-password`, which signs the user in for the reset. `/reset-password` (protected by the proxy) sets the new password and redirects to My account. The link expires in 15 minutes.
 
 ## Layers of protection on `/account`
 | Layer | Where | What it does |
@@ -38,7 +39,11 @@ try { Invoke-RestMethod -Method Post -Uri "https://<project-ref>.supabase.co/aut
 ## Dashboard settings (see [DEV_SETUP.md](DEV_SETUP.md) step 20)
 Email confirmation on, 12-character minimum with complexity, current password required to change it, 15-minute OTP expiry, TOTP MFA available (max 2 factors), rate limits reviewed.
 
+## Redirect allowlist
+Supabase only sends email links back to URLs on its allowlist (Authentication → URL Configuration → Redirect URLs). Development: `http://localhost:3000/**`. This stops a crafted reset link from sending a user's session to another site. Add the production domain at launch; Site URL stays a single address with no wildcards.
+
 ## Still to do in Phase 2
 - Confirmation email template: link to `/auth/confirm?token_hash=...` so it works when opened on a different device than the one used to sign up
 - Require MFA for trainer and operator accounts
 - Test: a signup that sends `role: trainer` still becomes `client`
+- ~~Forgot password~~ (done 2026-11-30)
