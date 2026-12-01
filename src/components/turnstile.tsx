@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+
+// Cloudflare Turnstile CAPTCHA, run on demand.
+//
+// The widget is created hidden and only runs when the form calls getToken()
+// (on "Sign in" / "Create account"). With appearance "interaction-only",
+// Cloudflare shows the box only if it actually needs the person to click it;
+// most people never see it. Nothing visible loads with the page, which also
+// avoids a Chrome/AMD GPU glitch where the CAPTCHA iframe left a ghost
+// rectangle on screen.
+//
+// Tokens are single-use: getToken() resets the widget and fetches a new one.
 
 type TurnstileApi = {
-  render: (
-    el: HTMLElement,
-    opts: {
-      sitekey: string;
-      theme?: "light" | "dark" | "auto";
-      callback: (token: string) => void;
-      "expired-callback"?: () => void;
-      "error-callback"?: (code: string) => void;
-    },
-  ) => string;
-  reset: (widgetId?: string) => void;
+  render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+  execute: (widgetId: string) => void;
+  reset: (widgetId: string) => void;
   remove: (widgetId: string) => void;
 };
 
@@ -23,13 +26,21 @@ declare global {
   }
 }
 
+export type TurnstileHandle = {
+  getToken: () => Promise<string>;
+};
+
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const TOKEN_TIMEOUT_MS = 30_000;
 
 function loadScript(): Promise<void> {
   if (window.turnstile) return Promise.resolve();
   const existing = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_SRC}"]`);
   if (existing) {
-    return new Promise((resolve) => existing.addEventListener("load", () => resolve()));
+    return new Promise((resolve, reject) => {
+      existing.addEventListener("load", () => resolve());
+      existing.addEventListener("error", () => reject(new Error("Could not load CAPTCHA")));
+    });
   }
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -41,47 +52,43 @@ function loadScript(): Promise<void> {
   });
 }
 
-// Cloudflare Turnstile CAPTCHA. Calls onToken with a one-time token that
-// Supabase checks server-side. Change resetKey to get a fresh token
-// (tokens are single-use).
-export function Turnstile({
-  siteKey,
-  onToken,
-  resetKey,
-}: {
-  siteKey: string;
-  onToken: (token: string | null) => void;
-  resetKey: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
+export function Turnstile({ siteKey, ref }: { siteKey: string; ref?: Ref<TurnstileHandle> }) {
+  const container = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
-  const onTokenRef = useRef(onToken);
-
-  useEffect(() => {
-    onTokenRef.current = onToken;
-  }, [onToken]);
+  const pending = useRef<{ resolve: (t: string) => void; reject: (e: Error) => void } | null>(null);
+  const ready = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    loadScript()
-      .then(() => {
-        if (cancelled || !ref.current || !window.turnstile || widgetId.current) return;
-        widgetId.current = window.turnstile.render(ref.current, {
-          sitekey: siteKey,
-          theme: "dark",
-          callback: (token) => onTokenRef.current(token),
-          "expired-callback": () => onTokenRef.current(null),
-          "error-callback": (code) => {
-            // Cloudflare error codes: https://developers.cloudflare.com/turnstile/troubleshooting/client-side-errors/error-codes/
-            console.error("[Turnstile] widget error code:", code);
-            onTokenRef.current(null);
-          },
-        });
-      })
-      .catch((err) => {
-        console.error("[Turnstile] failed to render:", err);
-        onTokenRef.current(null);
+    ready.current = loadScript().then(() => {
+      // React dev mode mounts components twice; the first, cancelled mount
+      // just stops here quietly.
+      if (cancelled) return;
+      if (!container.current || !window.turnstile) {
+        throw new Error("CAPTCHA unavailable");
+      }
+      if (widgetId.current) return;
+      widgetId.current = window.turnstile.render(container.current, {
+        sitekey: siteKey,
+        theme: "dark",
+        execution: "execute",
+        appearance: "interaction-only",
+        callback: (token: string) => {
+          pending.current?.resolve(token);
+          pending.current = null;
+        },
+        "error-callback": (code: string) => {
+          console.error("[Turnstile] error code:", code);
+          pending.current?.reject(new Error(`captcha error ${code}`));
+          pending.current = null;
+        },
+        "expired-callback": () => {
+          if (widgetId.current) window.turnstile?.reset(widgetId.current);
+        },
       });
+    });
+    ready.current.catch((err) => console.error("[Turnstile]", err));
+
     return () => {
       cancelled = true;
       if (widgetId.current && window.turnstile) {
@@ -91,12 +98,32 @@ export function Turnstile({
     };
   }, [siteKey]);
 
-  useEffect(() => {
-    if (resetKey > 0 && widgetId.current && window.turnstile) {
-      window.turnstile.reset(widgetId.current);
-      onTokenRef.current(null);
-    }
-  }, [resetKey]);
+  useImperativeHandle(ref, () => ({
+    async getToken() {
+      await ready.current;
+      const id = widgetId.current;
+      if (!id || !window.turnstile) throw new Error("CAPTCHA unavailable");
+      window.turnstile.reset(id); // tokens are single-use
+      return new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          pending.current = null;
+          reject(new Error("captcha timeout"));
+        }, TOKEN_TIMEOUT_MS);
+        pending.current = {
+          resolve: (t) => {
+            clearTimeout(timer);
+            resolve(t);
+          },
+          reject: (e) => {
+            clearTimeout(timer);
+            reject(e);
+          },
+        };
+        window.turnstile!.execute(id);
+      });
+    },
+  }));
 
-  return <div ref={ref} className="min-h-[65px]" />;
+  // Empty unless Cloudflare needs the person to interact.
+  return <div ref={container} className="flex justify-center empty:hidden" />;
 }

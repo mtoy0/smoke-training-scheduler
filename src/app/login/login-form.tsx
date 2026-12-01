@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { TURNSTILE_SITE_KEY } from "@/lib/env";
 import { safeNextPath } from "@/lib/safe-redirect";
-import { Turnstile } from "@/components/turnstile";
+import { Turnstile, type TurnstileHandle } from "@/components/turnstile";
 
 type Mode = "signin" | "signup";
 
@@ -15,20 +15,25 @@ export function LoginForm({ next }: { next?: string }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
+  const captcha = useRef<TurnstileHandle>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
-    if (!captchaToken) {
-      setMessage({ kind: "error", text: "Please complete the security check." });
-      return;
-    }
     setBusy(true);
     const supabase = createClient();
+
+    // Run the CAPTCHA now (on submit) instead of on page load.
+    let captchaToken: string;
+    try {
+      captchaToken = await captcha.current!.getToken();
+    } catch {
+      setMessage({ kind: "error", text: "Security check failed. Please try again." });
+      setBusy(false);
+      return;
+    }
 
     try {
       if (mode === "signin") {
@@ -75,8 +80,6 @@ export function LoginForm({ next }: { next?: string }) {
       }
     } finally {
       setBusy(false);
-      // Turnstile tokens are single-use; get a fresh one for the next try.
-      setCaptchaReset((n) => n + 1);
     }
   }
 
@@ -139,7 +142,7 @@ export function LoginForm({ next }: { next?: string }) {
         )}
       </label>
 
-      <Turnstile siteKey={TURNSTILE_SITE_KEY} onToken={setCaptchaToken} resetKey={captchaReset} />
+      <Turnstile ref={captcha} siteKey={TURNSTILE_SITE_KEY} />
 
       {message && (
         <p
@@ -156,10 +159,10 @@ export function LoginForm({ next }: { next?: string }) {
 
       <button
         type="submit"
-        disabled={busy || !captchaToken}
+        disabled={busy}
         className="rounded-md bg-ember px-4 py-3 font-display text-xl tracking-widest text-white transition hover:bg-ember-bright disabled:cursor-not-allowed disabled:opacity-40"
       >
-        {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+        {busy ? "Checking…" : mode === "signin" ? "Sign in" : "Create account"}
       </button>
 
       <button

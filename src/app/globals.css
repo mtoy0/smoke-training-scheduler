@@ -31,13 +31,103 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
-/* ---------- Smoke background (WebGL canvas sits inside) ---------- */
+/* ---------- Smoke background (plain CSS, no WebGL) ---------- */
 .smoke-bg {
   position: fixed;
   inset: 0;
   z-index: -1;
-  /* Fallback if WebGL is unavailable */
-  background: radial-gradient(ellipse at 50% 15%, rgba(225, 29, 42, 0.12), transparent 55%), #050506;
+  overflow: hidden;
+  pointer-events: none; /* never blocks clicks or typing */
+  background: #050506;
+}
+
+.smoke-cloud {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+.smoke-cloud.c1 {
+  width: 90vmax; height: 60vmax; left: -30vmax; bottom: -25vmax;
+  background: radial-gradient(closest-side, rgba(150, 150, 160, 0.22), transparent);
+  animation: drift-1 40s ease-in-out infinite alternate;
+}
+.smoke-cloud.c2 {
+  width: 80vmax; height: 55vmax; right: -30vmax; bottom: -20vmax;
+  background: radial-gradient(closest-side, rgba(130, 130, 140, 0.2), transparent);
+  animation: drift-2 52s ease-in-out infinite alternate;
+}
+.smoke-cloud.c3 {
+  width: 70vmax; height: 45vmax; left: 10vmax; top: 30vh;
+  background: radial-gradient(closest-side, rgba(110, 110, 120, 0.12), transparent);
+  animation: drift-3 34s ease-in-out infinite alternate;
+}
+.smoke-cloud.c4 {
+  width: 60vmax; height: 40vmax; right: 0; top: -10vmax;
+  background: radial-gradient(closest-side, rgba(150, 30, 40, 0.14), transparent);
+  animation: drift-4 46s ease-in-out infinite alternate;
+}
+
+@keyframes drift-1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(10vmax, -12vmax) scale(1.15); } }
+@keyframes drift-2 { from { transform: translate(0, 0) scale(1.05); } to { transform: translate(-12vmax, -10vmax) scale(0.95); } }
+@keyframes drift-3 { from { transform: translate(0, 0) scale(0.95); } to { transform: translate(8vmax, -8vmax) scale(1.1); } }
+@keyframes drift-4 { from { transform: translate(0, 0) scale(1); } to { transform: translate(-10vmax, 6vmax) scale(1.1); } }
+
+/* Smoke texture: an SVG noise image (drawn once, like a photo), stretched
+   and slowly drifted. Images are the most reliable thing browsers draw. */
+.smoke-texture {
+  position: absolute;
+  left: -50vmax;
+  top: -40vmax;
+  width: 220vmax;
+  height: 220vmax;
+  /* One large, non-repeating image (no tile seams). */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='1200'><filter id='s' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.0028 0.0045' numOctaves='5' seed='7'/><feColorMatrix values='0 0 0 0 0.62  0 0 0 0 0.62  0 0 0 0 0.66  0 0 0 2.4 -1.25'/></filter><rect width='100%' height='100%' filter='url(%23s)'/></svg>");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 0.55;
+  will-change: transform;
+  animation: smoke-rise 60s ease-in-out infinite alternate;
+}
+.smoke-texture.t2 {
+  opacity: 0.3;
+  animation: smoke-rise-2 80s ease-in-out infinite alternate;
+}
+@keyframes smoke-rise   { from { transform: translate3d(0, 0, 0); }             to { transform: translate3d(-20vmax, -30vmax, 0); } }
+@keyframes smoke-rise-2 { from { transform: scaleX(-1) translate3d(0, 0, 0); }  to { transform: scaleX(-1) translate3d(-25vmax, -25vmax, 0); } }
+
+/* Fade the texture toward the top so the sign area stays clean and dark. */
+.smoke-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, #050506 0%, rgba(5, 5, 6, 0.55) 30%, rgba(5, 5, 6, 0) 65%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smoke-cloud,
+  .smoke-texture { animation: none; }
+}
+
+/* Red light from the neon sign falling on the smoke. Plain CSS gradient
+   (no shader, no blend modes) so every GPU draws it the same. */
+.neon-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 45% 30% at 50% 18%, rgba(255, 30, 45, 0.22), transparent 70%),
+    radial-gradient(ellipse 80% 55% at 50% 15%, rgba(200, 0, 25, 0.10), transparent 75%);
+  opacity: 0;
+  animation: neon-light-on 1.4s linear 0.5s both;
+}
+
+@keyframes neon-light-on {
+  0%   { opacity: 0; }
+  6%   { opacity: 0.8; }
+  10%  { opacity: 0; }
+  24%  { opacity: 0.5; }
+  30%  { opacity: 0.1; }
+  46%  { opacity: 0.7; }
+  60%, 100% { opacity: 1; }
 }
 
 /* ---------- Neon sign ---------- */
@@ -47,43 +137,53 @@ body {
   padding: 0.15em 0.2em 0.3em;
 }
 
-/* "Off" state: unlit red glass tube */
+/* Each tube = unlit glass + (halo + lit core) layered on top. */
 .neon-tube {
+  position: relative;
+  display: inline-block;
+}
+
+/* Unlit red glass, always there underneath */
+.neon-glass {
   color: rgba(120, 22, 28, 0.55);
-  text-shadow: none;
+}
+
+/* Lit layers sit exactly on top of the glass. Only their opacity animates. */
+.neon-lit {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   animation: neon-on 1.4s linear 0.45s both;
 }
-
-.neon-late {
-  animation-delay: 0.75s;
-}
-
-@keyframes neon-on {
-  0%   { color: rgba(120, 22, 28, 0.55); text-shadow: none; }
-  6%   { color: #fff1f1; text-shadow: var(--neon-glow); }
-  10%  { color: rgba(120, 22, 28, 0.55); text-shadow: none; }
-  24%  { color: #ffd9d9; text-shadow: var(--neon-glow-dim); }
-  30%  { color: rgba(120, 22, 28, 0.55); text-shadow: none; }
-  46%  { color: #ffe4e4; text-shadow: var(--neon-glow-dim); }
-  60%, 100% { color: #fff1f1; text-shadow: var(--neon-glow); }
-}
-
-:root {
-  --neon-glow:
+.neon-core {
+  position: absolute;
+  inset: 0;
+  color: #fff1f1;
+  text-shadow:
     0 0 1px #fff,
     0 0 4px #ffd0d0,
     0 0 10px #ff2d3d,
     0 0 22px #ff1a2c,
     0 0 42px #e0001a,
     0 0 80px #c40018;
-  --neon-glow-dim:
-    0 0 2px #ffc4c4,
-    0 0 8px #ff2d3d,
-    0 0 20px #b8001a;
+}
+
+.neon-late .neon-lit {
+  animation-delay: 0.75s;
+}
+
+@keyframes neon-on {
+  0%   { opacity: 0; }
+  6%   { opacity: 1; }
+  10%  { opacity: 0; }
+  24%  { opacity: 0.6; }
+  30%  { opacity: 0; }
+  46%  { opacity: 0.75; }
+  60%, 100% { opacity: 1; }
 }
 
 /* Once lit, "Training" has a faulty transformer and buzzes now and then. */
-.neon-buzz {
+.neon-buzz .neon-lit {
   animation:
     neon-on 1.4s linear 0.75s both,
     neon-buzz 9s steps(1) 4s infinite;
@@ -98,11 +198,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .neon-tube,
-  .neon-buzz {
+  .neon-light,
+  .neon-lit,
+  .neon-buzz .neon-lit {
     animation: none;
-    color: #fff1f1;
-    text-shadow: var(--neon-glow);
+    opacity: 1;
   }
 }
 

@@ -10,7 +10,7 @@ Eight phases (0–7). Each phase ends with a security check before moving on. Co
 | **3** | Access rules: RLS policies and API grants per table; test proving Client A can't read Client B | #8 | ⬜ |
 | **4** | Booking: client booking screen, trainer dashboard, server-side validation, atomic seat-limit booking (no overbooking under simultaneous clicks) | #9, #10 | ⬜ |
 | **5** | Audit log, out-of-band email receipts, data retention cleanup | #11, #18, #19 | ⬜ |
-| **6** | Launch hardening: security headers, rate limiting, error monitoring and uptime alerts, backups with a tested restore, OWASP ZAP scan; **go live on Netlify** | #12–#16 | ⬜ |
+| **6** | Launch hardening: security headers, rate limiting, error monitoring and uptime alerts, backups with a tested restore, OWASP ZAP scan, **custom SMTP for auth and receipt emails** (Supabase's built-in sender is capped at 2/hour); **go live on Netlify** | #12–#16 | ⬜ |
 | **7** | Incident response one-pager, final review, make the repo public (turn on push protection) | #17, #2 | ⬜ |
 
 **Milestones**

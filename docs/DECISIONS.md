@@ -37,6 +37,8 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - Each receipt carries an ID that matches the database record, so the two can be reconciled.
 - **Consequences:** Resilience control (NIST CSF RC.RP). Receipts show who signed up and paid, but not the full schedule or session-pack balances; a one-click CSV export from the dashboard covers those. Emails carry only name, session and date (no phone numbers or anything sensitive). The business Gmail now holds client records, so it requires MFA and must not be the trainer's personal account.
 
+- **Update (2026-11-30):** The trainer mostly takes payment through Cash App, so the payment provider is still open. Options: (a) **Stripe with Cash App Pay enabled**: clients still pay with Cash App, the app can mark sessions paid automatically, and Stripe stays the out-of-band record; or (b) **Cash App for Business only**: no integration, the trainer marks payments in the dashboard, and the Cash App transaction history is the out-of-band record. Either way the app never handles card or bank details. Decide with the trainer before the payments phase.
+
 ## ADR-008: Data retention — delete booking data after the session
 - **Context:** Booking details aren't needed once a session has happened. Keeping them only adds exposure.
 - **Decision:**
@@ -61,3 +63,7 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
 - **Decision:** Every table enables RLS in the same migration that creates it, with no policies until access is designed. API roles get no grants by default (auto-expose off, plus an explicit `revoke`). Access is added table by table, with policies and grants together.
 - **Consequences:** A forgotten policy fails closed (feature broken) instead of open (data leaked). Slightly more work per table.
 
+## ADR-012: Reliability over visual effects
+- **Context:** A rectangle glitch appeared on an AMD laptop in Chrome. Testing was confused because a file-sync problem left the laptop running a mix of old and new code. The clearest signal: the rectangle appeared exactly when the Cloudflare CAPTCHA iframe loaded.
+- **Decision:** (1) The CAPTCHA runs on submit and stays invisible unless Cloudflare needs interaction, so no iframe loads with the page. (2) The WebGL smoke stays on desktop but is non-interactive, uses high precision and a sine-free hash, clamps its output, and hides itself on any GPU error or context loss. (3) Phones, small screens and devices without WebGL get a plain-CSS smoke instead. (4) The sign's red light is a CSS layer, not part of the shader. Effects are never allowed to block or break the login.
+- **Consequences:** The desktop look is kept, with a reliable fallback everywhere else. Every file sent to the laptop is now verified byte-for-byte after writing.

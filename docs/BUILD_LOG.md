@@ -85,6 +85,44 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-11-30 — Phase 2: Sign-up and login (in progress)
+**Done**
+- Signup trigger forces `role = 'client'`; verified a real signup created `Mason Toy | client`
+- Auth settings hardened (email confirmation, 12-char passwords, 15-min OTP/link expiry, TOTP MFA available, max 2 factors)
+- Cloudflare Turnstile CAPTCHA on sign-up and sign-in
+- Login, email confirmation, protected `/account` page and sign-out built; first RLS policy (read own profile)
+- **End-to-end tests passed (2026-11-30):** `/account` redirects logged-out users to `/login?next=/account`; sign-in with the on-submit CAPTCHA lands on My account showing name, email and role `client`; Sign out returns to `/login`, and `/account` then redirects to login again; direct API sign-in without a CAPTCHA token returns `400 captcha_failed`
+
+**Problems / fixes**
+- `next build` failed: `/login` read `searchParams` outside `<Suspense>` (Next.js 16 Cache Components). Fixed before handover
+- CAPTCHA box didn't appear: `.env.local` still had the placeholder text in front of the site key. Found by inspecting the file; the remote tools refuse to write `.env` files, so the line was fixed by hand
+- Turnstile errors were swallowed silently; changed the widget to log error codes
+- Confirmation link expired (15-minute setting working as designed). Auth logs showed `403: Email link is invalid or has expired`. Test account confirmed manually in SQL
+- Sign-in failed: Auth logs showed `invalid_credentials`. Test password reset in SQL with bcrypt (`extensions.crypt`). (I first assumed this meant the CAPTCHA had passed; that was wrong, see below)
+- **Security test found a gap:** a direct API sign-in with no CAPTCHA token got `invalid_credentials`, so Supabase wasn't enforcing the CAPTCHA, only the web page was. Enabled CAPTCHA protection with the Turnstile secret in Supabase; retest returned `400 captcha_failed`
+- Built-in email sender limits (2/hour, team addresses only) slowed testing; custom SMTP is a Phase 6 launch blocker
+
+**Design: branded login (same session)**
+- Red neon "Smoke Training" sign in a neon-script font (Neonderthaw); each word flickers on separately, "Training" buzzes now and then
+- Real-time WebGL smoke background (domain-warped noise) lit red by the sign; smoke parts and swirls away from the cursor/finger and drifts back
+- Background is `pointer-events: none` and sits behind everything; verified clicks and typing still reach the form
+- Respects "reduce motion" (still frame, sign already lit); pauses when the tab is hidden; renders at half resolution to save battery
+- A recognizable, consistent look also helps clients spot phishing copies of the login page
+
+**Design problems / fixes**
+- Solid red rectangle behind the sign on the AMD laptop. Two causes fixed: (1) the smoke shader's `sin()`-based hash broke at 16-bit GPU precision, so switched to a sine-free hash, `highp` where supported, and clamped output; (2) Chrome on AMD rendered the huge neon `text-shadow` as a rectangle, so the glow was rebuilt as stacked, CSS-blurred copies of the text with only opacity animated
+- The rectangle kept returning. Console test (hiding the WebGL canvas) proved the WebGL layer was the trigger; its size matched the CAPTCHA iframe. Replaced WebGL with a CSS-only background (ADR-012). The rectangle still appeared exactly when the CAPTCHA iframe loaded, so the CAPTCHA now runs on submit and stays invisible unless Cloudflare needs interaction
+- **Root cause of the confusing tests:** the file-sync tool had delivered cached older versions of several files, so the laptop ran mixed old/new code. Fixed by sending files under unique paths and verifying every file byte-for-byte. WebGL smoke restored (non-interactive) on desktop, with a CSS fallback for phones
+- Lesson: test visual effects on the real target hardware; the sandbox GPU rendered every version correctly. When an effect threatens a core feature, cut the effect
+
+**Learned**
+- Test security controls from the attacker's side (call the API directly), not just through the UI
+- Read the server-side logs before guessing: the Auth log gave the exact reason (expired link, bad password) that the UI deliberately hides
+- Generic login errors are good security but make debugging harder; logs are where the detail belongs
+- Building before handover catches framework-version surprises
+
+---
+
 ## YYYY-MM-DD — Phase N: title
 **Done**
 -

@@ -3,7 +3,7 @@
 How sign-up, login and sessions work, and the security decision behind each piece.
 
 ## Flow
-1. **Sign up** (`/login` → "Create an account"): name, email, password (12+ chars) and a Cloudflare Turnstile CAPTCHA. Supabase checks the CAPTCHA token server-side with the Turnstile **secret** key, which lives only in the Supabase dashboard.
+1. **Sign up** (`/login` → "Create an account"): name, email, password (12+ chars). When the form is submitted, a Cloudflare Turnstile CAPTCHA runs in the background (`execution: execute`, `appearance: interaction-only`); the box only appears if Cloudflare needs the person to click it. Supabase checks the CAPTCHA token server-side with the Turnstile **secret** key, which lives only in the Supabase dashboard.
 2. **Database trigger** (`handle_new_user`) creates a `profiles` row with `role = 'client'`. The role is never taken from the request (control #7).
 3. **Confirm email:** the user clicks the link in their email. It lands on `/auth/confirm`, which verifies the token and logs them in.
 4. **Sign in:** email + password + CAPTCHA. A wrong email and a wrong password show the same message ("Invalid email or password") so the form doesn't reveal which emails have accounts.
@@ -21,8 +21,19 @@ The proxy is only a first gate. Next.js docs warn that matcher changes can silen
 
 ## Other protections in the code
 - **Open-redirect protection:** `?next=` is only followed if it's a path on this site (`src/lib/safe-redirect.ts`). `https://evil.com` and `//evil.com` fall back to `/account`.
-- **Single-use CAPTCHA tokens:** the widget resets after every attempt.
+- **CAPTCHA on submit:** a fresh single-use token is requested on every sign-in / sign-up attempt. If Cloudflare can't be reached, the form shows "Security check failed" and the request is never sent.
 - **Keys:** the browser only ever gets the publishable key and the Turnstile site key. No secret is in the app code or `.env.local`.
+
+## Verifying the CAPTCHA is enforced
+The CAPTCHA only protects anything if **Supabase** requires it. A bot can skip the web page and call the Auth API directly. Test from PowerShell in the project folder:
+```powershell
+$key = (Select-String '^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=' .env.local).Line.Split('=',2)[1]
+try { Invoke-RestMethod -Method Post -Uri "https://<project-ref>.supabase.co/auth/v1/token?grant_type=password" -Headers @{apikey=$key} -ContentType "application/json" -Body '{"email":"bot-test@example.com","password":"NotARealPass123!"}' } catch { (New-Object IO.StreamReader($_.Exception.Response.GetResponseStream())).ReadToEnd() }
+```
+- **Pass:** `captcha_failed` / "request disallowed (no captcha_token found)"
+- **Fail:** `invalid_credentials` means Supabase checked the password without asking for a CAPTCHA, so CAPTCHA protection is off
+
+**Result 2026-11-30:** first run returned `invalid_credentials` (CAPTCHA was only on the page, not enforced). After enabling CAPTCHA protection with the Turnstile secret in Supabase → Attack Protection, it returned `400 captcha_failed`.
 
 ## Dashboard settings (see [DEV_SETUP.md](DEV_SETUP.md) step 20)
 Email confirmation on, 12-character minimum with complexity, current password required to change it, 15-minute OTP expiry, TOTP MFA available (max 2 factors), rate limits reviewed.
