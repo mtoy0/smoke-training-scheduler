@@ -284,8 +284,13 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - SECURITY.md reporting now points to GitHub private vulnerability reporting
 - ADR-024: pre-public checklist (full-history gitleaks, never-committed files, logs/artifacts review), then public + secret scanning + push protection
 
+- Pre-public checks: full-history gitleaks scan, `.env.local` / `RESUME_NOTES.md` / key files never in history, the one log that exposed a secret already deleted
+- **Repo made public.** Turned on private vulnerability reporting, secret scanning, push protection, Dependabot security updates, CodeQL default setup; fork PRs from outside contributors need approval before workflows run. Controls #2 and #17 ✅
+
+**Security check result**
+- Phases 0–7 complete except trainer-dependent items. Controls: **14 of 20 ✅**, 4 partial (#1 MFA pending Stripe/Gmail, #3 `npm audit` in CI, #14 app error tracking deferred, #19 Gmail receipt purge), 2 waiting on the trainer (#18 receipts, #20 business Gmail)
+
 **Next**
-- Run the pre-public checks, flip visibility, turn on push protection
 - Email (custom SMTP on thesmoketraining.com, branded templates, receipts): needs the trainer's business Gmail
 - Follow-up: nonce-based CSP (removes `unsafe-inline`) uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
