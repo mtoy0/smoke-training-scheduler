@@ -262,8 +262,11 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 - **Email anti-spoofing DNS** (Cloudflare): `v=spf1 -all` (no server may send as the domain), `_dmarc` `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` (receivers reject failures), null MX `0 .` (domain receives no mail). Loosen to the sending provider's SPF/DKIM when real email is set up
 
+- **Uptime monitoring (#14, ADR-022):** UptimeRobot's free plan is non-commercial only, so built an hourly GitHub Actions check instead (site, redirect, headers, TLS expiry, database). The database read also stops the free Supabase project from pausing. Tested locally against a fake HTTPS site and real Postgres: healthy, 503, missing headers, wrong password, malformed secret (not echoed)
+
 **Next**
-- Uptime alerts (#14) and OWASP ZAP scan (#16): both need the site public (Netlify private mode returns 401 to outside checks) uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
+- Make the site public (needed for uptime checks and the ZAP scan); first live uptime run
+- OWASP ZAP baseline scan (#16) uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
 ---

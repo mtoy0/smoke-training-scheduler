@@ -1,0 +1,31 @@
+# Hourly uptime check (Phase 6, ADR-022, control #14).
+# A failed run makes GitHub email the repo owner (Settings ->
+# Notifications -> Actions: "failed workflows only"). The database query
+# also keeps the Supabase free-tier project from pausing when idle.
+
+name: Uptime check
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # every hour at :17 (off the busy :00)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/uptime
+      - name: Check site, redirect, headers, TLS and database
+        env:
+          BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
+        run: bash scripts/uptime/check.sh

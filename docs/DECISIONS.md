@@ -156,3 +156,10 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - Friendly app messages tell the client to wait or text the trainer.
 - **Consequences:** Limits are per account, not per IP, which fits a small gym where every booker is signed in. Numbers are a starting point; change them in one migration if the trainer's clients need more. Proven by `supabase/tests/rate_limit_tests.sql` (13 checks), mutation-tested with 6 deliberate breaks; the first run missed "exempt the trainer without `aal2`", so a test was added and now catches it.
 
+## ADR-022: Uptime monitoring with GitHub Actions
+- **Context:** Control #14. The common free monitor (UptimeRobot) restricts its free plan to non-commercial use, which doesn't fit a paid client site (same reasoning as ADR-004). Separately, Supabase free projects pause after about a week without activity.
+- **Decision:** An hourly GitHub Actions workflow (`.github/workflows/uptime.yml` → `scripts/uptime/check.sh`) checks: login page returns 200 with the site name; `http://` redirects to `https://`; HSTS and CSP headers present; TLS certificate valid for 14+ days; the database answers a trivial read as the read-only `backup_reader` role (same secret as backups, same shape guard, never echoed). Any failure fails the run, and GitHub emails the owner.
+  - The database read doubles as a keep-alive so the free project doesn't pause.
+  - Logs print PASS/FAIL only.
+- **Consequences:** Detection within about an hour (GitHub's scheduler can run late; acceptable for a small gym). Uses about 720 Actions minutes a month while the repo is private (free allowance 2,000); free once public. GitHub disables scheduled workflows after 60 days without repo activity; re-enable from the Actions tab if that happens. Error monitoring for app exceptions (e.g. Sentry) is deferred until after launch.
+
