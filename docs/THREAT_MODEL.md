@@ -31,6 +31,7 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 | Spoofing | Phishing via open redirect: `/login?next=https://evil.com` | `next` only accepts same-site paths | 9 |
 | Info disclosure | Login or forgot-password form reveals which emails have accounts | Same error for wrong email or password; forgot-password always says "if an account exists" | 6 |
 | Spoofing | Crafted password-reset link redirects the session to an attacker's site | Supabase redirect allowlist; `next` limited to same-site paths; 15-minute link expiry | 6, 9 |
+| Spoofing | Phishing email "from" @thesmoketraining.com (e.g. fake payment request) | SPF `-all`, DMARC `p=reject` (strict alignment), null MX until real email is set up | 20 |
 | Info disclosure | Business Gmail compromised, exposing client receipts | Separate account, MFA, minimum data in receipts, booking receipts purged | 19, 20 |
 | Elevation of privilege | Client calls `trainer_book` / `trainer_edit_booking` directly to book or rename for others | Functions require trainer role + `aal2`; tested as client and as trainer without 2-step | 7, 8 |
 | Tampering | Client cancels a booking the trainer made for someone else (owner is NULL) | `cancel_booking` uses NULL-safe `IS DISTINCT FROM`; dedicated test, mutation-tested | 8, 10 |

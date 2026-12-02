@@ -258,8 +258,12 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - **Booking rate limits (#13, ADR-021):** trigger on `bookings`; app messages for `rate_limited` / `too_many_upcoming`. New `rate_limit_tests.sql` (13 checks). Local: 25 + 45 + 26 + 13 all pass
 - Mutation test found a gap in the first draft of the tests: exempting the trainer *without* 2-step login wasn't caught. Added "trainer without 2-step code is rate-limited like a client"; all 6 deliberate breaks now fail tests
 
+- Pushed 2026-12-01 (commit `2866685`); live: `rate_limit_tests.sql` **13/13**, `booking_tests.sql` **45/45**. Control #13 ✅
+
+- **Email anti-spoofing DNS** (Cloudflare): `v=spf1 -all` (no server may send as the domain), `_dmarc` `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` (receivers reject failures), null MX `0 .` (domain receives no mail). Loosen to the sending provider's SPF/DKIM when real email is set up
+
 **Next**
-- Push rate-limit migration, run all four suites live uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
+- Uptime alerts (#14) and OWASP ZAP scan (#16): both need the site public (Netlify private mode returns 401 to outside checks) uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
 ---
