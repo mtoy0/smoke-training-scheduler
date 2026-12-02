@@ -19,5 +19,17 @@ Control #16 · ADR-023. Passive OWASP ZAP baseline scans of `https://thesmoketra
 
 **What the scan did not cover:** pages behind sign-in (baseline doesn't log in). Those are covered by the database tests (25 access, 45 booking, 26 audit, 13 rate-limit) and manual review.
 
-## Scan 2
-_Re-run after deploying F-3/F-4 fixes. Expected: Lows for X-Content-Type-Options, Permissions-Policy and CORP gone; F-1/F-2/F-3b remain as WARN._
+## Scan 2: 2026-12-02 04:59 UTC (after fixes)
+**Result: 0 High · 2 Medium · 1 Low · Informational only**
+
+| Finding | Scan 1 | Scan 2 |
+|---|---|---|
+| X-Content-Type-Options missing on static files (F-4) | Low | **Gone (fixed)** |
+| Permissions-Policy missing on static files (F-4) | Low | **Gone (fixed)** |
+| Cross-Origin-Resource-Policy missing (F-3) | Low | **Gone (fixed)** |
+| Suspicious comments in Netlify toolbar script (F-5) | Info | **Gone** (Netlify badge turned off) |
+| CSP `unsafe-inline` script/style (F-1, F-2) | Medium | Medium (accepted, follow-up: nonce CSP) |
+| COEP missing (F-3b) | Low | Low (accepted: would break CAPTCHA) |
+| Base64, Sec-Fetch-*, cache, modern-app | Info | Info (false positive / informational) |
+
+Every remaining finding has a recorded decision. Monthly scans continue on the 3rd.

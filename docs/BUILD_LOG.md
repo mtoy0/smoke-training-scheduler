@@ -273,8 +273,21 @@ One entry per work session: what was done, problems hit, what was learned. This 
 **Learned**
 - A header set in the app isn't necessarily on every response: CDN-served static files take a different path. Verify with an outside scanner, not only DevTools on the main page
 
+- **ZAP scan 2** after deploying the fixes and turning off the Netlify badge: the 3 fixed Lows and the toolbar-script finding are gone; only the accepted CSP Mediums and COEP Low remain. Control #16 ✅
+
+---
+
+## 2026-12-01 — Phase 7: Go public (in progress)
+**Done**
+- [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) (#17): severity, playbooks, client communication, incident log (first entry: the backup-password exposure)
+- README rewritten for reviewers: what it does, security table with proof, stack, run locally
+- SECURITY.md reporting now points to GitHub private vulnerability reporting
+- ADR-024: pre-public checklist (full-history gitleaks, never-committed files, logs/artifacts review), then public + secret scanning + push protection
+
 **Next**
-- Deploy fixes, turn off the Netlify badge, ZAP scan 2 uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
+- Run the pre-public checks, flip visibility, turn on push protection
+- Email (custom SMTP on thesmoketraining.com, branded templates, receipts): needs the trainer's business Gmail
+- Follow-up: nonce-based CSP (removes `unsafe-inline`) uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
 ---

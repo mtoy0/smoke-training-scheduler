@@ -168,3 +168,8 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
 - **Decision:** `zaproxy/action-baseline` (pinned `v0.15.0`) runs on demand and monthly against `https://thesmoketraining.com/`. Baseline mode spiders and runs **passive** checks only (no form submissions or attack payloads), so it's safe on production. The report is a 30-day artifact; **GitHub issue creation is off**, because issues (and their findings) become public with the repo. Rule overrides live in `.zap/rules.tsv`, each with a triage reason in `docs/ZAP_FINDINGS.md`.
 - **Consequences:** Doesn't log in, so signed-in pages are only covered by the database tests and manual review. An authenticated or active scan against a staging copy is a possible later step.
 
+## ADR-024: Make the repository public
+- **Context:** Phase 7. The repo is a portfolio piece; public repos also get GitHub secret scanning and push protection for free (control #2).
+- **Decision:** Before flipping visibility: full-history gitleaks scan, confirm `.env.local`, `RESUME_NOTES.md` and the age key were never committed, confirm no workflow log or artifact exposes a secret (backups are age-encrypted; ZAP reports hold only triaged public-page findings). Then make it public and turn on secret scanning, push protection, and private vulnerability reporting.
+- **Consequences:** Anyone can read the code, migrations, tests and docs. Security doesn't rely on secrecy of the code: secrets live only in Supabase, GitHub Actions secrets, Netlify env (public keys only) and the password manager. Workflow logs and artifacts become visible to signed-in GitHub users; scripts print PASS/FAIL only.
+
