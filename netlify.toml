@@ -1,0 +1,10 @@
+# Netlify config (ADR-024). Build settings come from Netlify's Next.js
+# detection; this file only adds security headers to files Netlify's CDN
+# serves directly (/_next/static/*), which next.config.ts headers() does
+# not reach. Found by the first OWASP ZAP baseline scan (2026-12-01).
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Cross-Origin-Resource-Policy = "same-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"

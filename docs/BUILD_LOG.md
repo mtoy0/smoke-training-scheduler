@@ -268,8 +268,13 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - First uptime run (before going public) correctly **failed**: login page 401 and headers missing, because Netlify's private-site screen was answering, not the app. After going public, run #3 green: login 200, HTTP→HTTPS, HSTS + CSP, TLS 89 days, database PASS
 - **ZAP baseline workflow (#16, ADR-023):** passive scan on demand + monthly, report as artifact, no public issues; `.zap/rules.tsv` for triaged overrides
 
+- **ZAP scan 1:** 0 High, 2 Medium, 4 Low, 10 Info. Triaged every finding in [ZAP_FINDINGS.md](ZAP_FINDINGS.md). Real issue found: Netlify's CDN serves `/_next/static/*` directly, so the headers from `next.config.ts` never reached those files. Fixed with a `netlify.toml` header rule; added `Cross-Origin-Resource-Policy: same-origin`. CSP `unsafe-inline` and missing COEP accepted with reasons; false positives ignored in `.zap/rules.tsv` with reasons
+
+**Learned**
+- A header set in the app isn't necessarily on every response: CDN-served static files take a different path. Verify with an outside scanner, not only DevTools on the main page
+
 **Next**
-- First ZAP scan; triage findings into `docs/ZAP_FINDINGS.md` uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
+- Deploy fixes, turn off the Netlify badge, ZAP scan 2 uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
 ---

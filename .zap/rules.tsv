@@ -1,4 +1,11 @@
-# ZAP baseline rule overrides (ADR-023).
-# Format: <rule id>\t<IGNORE|INFO|WARN|FAIL>\t<reason>
-# Start empty; add an entry only after a finding is triaged and the
-# reason is recorded in docs/ZAP_FINDINGS.md.
+# ZAP baseline rule overrides (ADR-023). Each is triaged in docs/ZAP_FINDINGS.md.
+# Format: <rule id><TAB><IGNORE|INFO|WARN|FAIL><TAB><reason>
+# Accepted risks stay WARN so they keep showing in every report.
+10055	WARN	CSP unsafe-inline: accepted for now, nonce-based CSP planned (ZAP_FINDINGS F-1)
+90004	WARN	COEP not set: would break the Turnstile CAPTCHA iframe; CORP now set (F-3)
+10094	IGNORE	False positive: base64 alphabet string inside a bundled library (F-5)
+90005	IGNORE	False positive: Sec-Fetch-* are REQUEST headers browsers send; ZAP's spider doesn't (F-5)
+10109	IGNORE	Informational: detects a JavaScript app, not a weakness (F-5)
+10049	IGNORE	Informational: static assets are meant to be cacheable; signed-in pages send private, no-store (F-5)
+10050	IGNORE	Informational: CDN cache hits on public pages/static files (F-5)
+10015	IGNORE	Informational: public login pages use max-age=0, must-revalidate; signed-in pages are private, no-store (F-5)

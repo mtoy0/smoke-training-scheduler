@@ -16,6 +16,7 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 //   Referrer-Policy           full URLs leaking to other sites
 //   Permissions-Policy        camera, mic, location, payment APIs (unused)
 //   Cross-Origin-Opener-Policy
+//   Cross-Origin-Resource-Policy   other sites loading our files
 //                             other windows getting a handle on this one
 // ---------------------------------------------------------------------------
 
@@ -59,6 +60,8 @@ function securityHeaders(isDev: boolean) {
         "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
     },
     { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    // Other sites may not embed this site's pages or files (ZAP 90004).
+    { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
     // HSTS only over real HTTPS; on localhost it would just be ignored or
     // stick to the dev hostname. 1 year; add "preload" once the custom domain
     // is permanent.
