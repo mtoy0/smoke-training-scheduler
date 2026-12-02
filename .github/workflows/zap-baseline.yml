@@ -1,0 +1,35 @@
+# OWASP ZAP baseline scan (Phase 6, ADR-023, control #16).
+#
+# Baseline = spider + PASSIVE checks only: it reads pages and headers and
+# never submits forms or sends attack payloads, so it is safe to run
+# against the live site. Runs on demand and monthly. The HTML/MD/JSON
+# report is kept as a 30-day artifact; it does NOT open GitHub issues,
+# because issues would become public with the repo.
+
+name: ZAP baseline scan
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "41 9 3 * *"   # 3rd of each month, 09:41 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .zap
+      - name: ZAP baseline (passive)
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: https://thesmoketraining.com/
+          rules_file_name: .zap/rules.tsv
+          cmd_options: "-a -j"
+          allow_issue_writing: false
+          fail_action: false
+          artifact_name: zap-baseline-report

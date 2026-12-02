@@ -264,9 +264,12 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 - **Uptime monitoring (#14, ADR-022):** UptimeRobot's free plan is non-commercial only, so built an hourly GitHub Actions check instead (site, redirect, headers, TLS expiry, database). The database read also stops the free Supabase project from pausing. Tested locally against a fake HTTPS site and real Postgres: healthy, 503, missing headers, wrong password, malformed secret (not echoed)
 
+- **Site made public:** Netlify visibility set to production **Public**, deploy previews **Private** (unfinished builds still need a team login). Confirmed in a private window
+- First uptime run (before going public) correctly **failed**: login page 401 and headers missing, because Netlify's private-site screen was answering, not the app. After going public, run #3 green: login 200, HTTP→HTTPS, HSTS + CSP, TLS 89 days, database PASS
+- **ZAP baseline workflow (#16, ADR-023):** passive scan on demand + monthly, report as artifact, no public issues; `.zap/rules.tsv` for triaged overrides
+
 **Next**
-- Make the site public (needed for uptime checks and the ZAP scan); first live uptime run
-- OWASP ZAP baseline scan (#16) uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
+- First ZAP scan; triage findings into `docs/ZAP_FINDINGS.md` uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
 ---

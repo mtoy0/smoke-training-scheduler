@@ -1,0 +1,4 @@
+# ZAP baseline rule overrides (ADR-023).
+# Format: <rule id>\t<IGNORE|INFO|WARN|FAIL>\t<reason>
+# Start empty; add an entry only after a finding is triaged and the
+# reason is recorded in docs/ZAP_FINDINGS.md.

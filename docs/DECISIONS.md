@@ -163,3 +163,8 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - Logs print PASS/FAIL only.
 - **Consequences:** Detection within about an hour (GitHub's scheduler can run late; acceptable for a small gym). Uses about 720 Actions minutes a month while the repo is private (free allowance 2,000); free once public. GitHub disables scheduled workflows after 60 days without repo activity; re-enable from the Actions tab if that happens. Error monitoring for app exceptions (e.g. Sentry) is deferred until after launch.
 
+## ADR-023: OWASP ZAP baseline scan in GitHub Actions
+- **Context:** Control #16 calls for an outside-in scan of the live site.
+- **Decision:** `zaproxy/action-baseline` (pinned `v0.15.0`) runs on demand and monthly against `https://thesmoketraining.com/`. Baseline mode spiders and runs **passive** checks only (no form submissions or attack payloads), so it's safe on production. The report is a 30-day artifact; **GitHub issue creation is off**, because issues (and their findings) become public with the repo. Rule overrides live in `.zap/rules.tsv`, each with a triage reason in `docs/ZAP_FINDINGS.md`.
+- **Consequences:** Doesn't log in, so signed-in pages are only covered by the database tests and manual review. An authenticated or active scan against a staging copy is a possible later step.
+
