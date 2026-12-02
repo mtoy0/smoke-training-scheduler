@@ -145,3 +145,14 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
 - **Guard:** `dump.sh` validates the connection string's shape (must be `backup_reader`, alphanumeric password) before any tool sees it and never echoes it. Added after a malformed secret made `pg_dump` print the password into a log (see BUILD_LOG).
 - **Consequences:** `auth.users` isn't backed up (Supabase-managed; on total project loss clients re-register). Encrypted backups can contain names for up to ~6 weeks, which extends ADR-008's in-app 7-day window; acceptable because they're encrypted and auto-expire. Restore steps in [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md).
 
+## ADR-021: Booking rate limits in the database
+- **Context:** Control #13. Supabase already rate-limits sign-up, sign-in and code checks per IP, but nothing stopped a signed-in client (or a script using a stolen client session) from booking every open slot, or booking and cancelling over and over.
+- **Decision:** A `BEFORE INSERT OR UPDATE OF status` trigger on `bookings` (migration `20261201080000`), so it covers every path that creates or cancels a client booking, now and later. Per client:
+  - **5 new bookings per rolling hour** → `rate_limited`
+  - **8 upcoming active bookings at once** → `too_many_upcoming` (stops slot hoarding)
+  - **5 cancellations per rolling 24 hours** → `rate_limited` (stops book/cancel churn)
+  - **Exempt:** the trainer with a 2-step-verified (`aal2`) session, and trainer-made bookings with no account. A trainer signed in with a password only (`aal1`) is limited like a client.
+  - The client's profile row is locked first, so parallel requests from one client are counted in order.
+  - Friendly app messages tell the client to wait or text the trainer.
+- **Consequences:** Limits are per account, not per IP, which fits a small gym where every booker is signed in. Numbers are a starting point; change them in one migration if the trainer's clients need more. Proven by `supabase/tests/rate_limit_tests.sql` (13 checks), mutation-tested with 6 deliberate breaks; the first run missed "exempt the trainer without `aal2`", so a test was added and now catches it.
+

@@ -255,8 +255,11 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - Screenshots are a leak path: clear any screen showing a secret before capturing it; rotate when in doubt (cheap with a scripted procedure)
 - Treat the clipboard as shared state: copying a new command silently replaces what was there
 
+- **Booking rate limits (#13, ADR-021):** trigger on `bookings`; app messages for `rate_limited` / `too_many_upcoming`. New `rate_limit_tests.sql` (13 checks). Local: 25 + 45 + 26 + 13 all pass
+- Mutation test found a gap in the first draft of the tests: exempting the trainer *without* 2-step login wasn't caught. Added "trainer without 2-step code is rate-limited like a client"; all 6 deliberate breaks now fail tests
+
 **Next**
-- Booking rate limit (#13), uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
+- Push rate-limit migration, run all four suites live uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
 ---

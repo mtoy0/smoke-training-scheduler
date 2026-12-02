@@ -23,7 +23,7 @@ Browser ⇄ Next.js app ⇄ Supabase (Auth + Postgres) · Developer laptop ⇄ G
 | Info disclosure | Trainer or a stolen staff password reads the audit trail | Audit log readable only by the operator with a two-step-verified session | 6, 11 |
 | Info disclosure | Client A reads Client B's data through the API | RLS on every table, cross-account test | 8 |
 | Info disclosure | Leaked service_role key | Never in browser or repo; push protection | 2 |
-| Denial of service | Bot spams bookings | Rate limiting, CAPTCHA | 13 |
+| Denial of service | Bot or stolen client session books every slot, or books and cancels repeatedly | Database trigger: 5 bookings/hour, 8 upcoming, 5 cancellations/day per client (ADR-021); CAPTCHA on sign-in | 13 |
 | Elevation of privilege | Client reaches /admin or calls the API directly for other clients' data | RLS + column grants in the database (ADR-014); 25/25 automated tests | 7, 8 |
 | Elevation of privilege | Stolen trainer password used against the API | Trainer policies require an `aal2` session in the database, not only in the app | 6, 8 |
 | Tampering | Client edits their own role, marks themselves attended, or deletes bookings | No update grant on `role`; trainer-only booking updates; no DELETE grants | 7, 8 |

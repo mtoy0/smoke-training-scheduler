@@ -91,6 +91,10 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 - **Append-only also covers `TRUNCATE`** (statement-level trigger, migration `20261201065000`).
 - **Proof:** `supabase/tests/audit_tests.sql`, expect 26/26 PASS.
 
+## Rate limits (Phase 6, ADR-021)
+- Trigger `enforce_booking_limits` on `bookings` (insert, status change): per client 5 new bookings/hour, 8 upcoming active, 5 cancellations/24 h. 2-step-verified trainer and trainer-made (no-account) bookings exempt.
+- **Proof:** `supabase/tests/rate_limit_tests.sql`, expect 13/13 PASS.
+
 ## Backups (Phase 6, ADR-020)
 - Role **`backup_reader`**: SELECT on `profiles`, `sessions`, `bookings`, `audit_log` through read-all RLS policies scoped to that role. Nothing else. Password set manually, never in Git.
 - Weekly encrypted data-only dump with an automatic restore test; see [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md).
