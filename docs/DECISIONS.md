@@ -141,5 +141,7 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - **Encryption:** `age` to the operator's public key; the private key stays in the operator's password manager. GitHub stores backups it cannot read.
   - **Retention:** artifacts kept 35 days (5 weekly copies). Recovery point: up to 7 days.
   - **Found while designing restore:** `TRUNCATE` bypassed the audit log's row-level append-only trigger. Added a statement-level `BEFORE TRUNCATE` block (migration `20261201065000`) and a test; mutation-tested.
+- **Key type:** classic X25519 age key (`age-keygen -pq=false`), not the newer post-quantum hybrid. The CI runner's packaged `age` may not support PQ keys, and each backup expires after 35 days, so "harvest now, decrypt later" risk is low. Revisit when PQ age is standard on Ubuntu runners.
+- **Guard:** `dump.sh` validates the connection string's shape (must be `backup_reader`, alphanumeric password) before any tool sees it and never echoes it. Added after a malformed secret made `pg_dump` print the password into a log (see BUILD_LOG).
 - **Consequences:** `auth.users` isn't backed up (Supabase-managed; on total project loss clients re-register). Encrypted backups can contain names for up to ~6 weeks, which extends ADR-008's in-app 7-day window; acceptable because they're encrypted and auto-expire. Restore steps in [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md).
 

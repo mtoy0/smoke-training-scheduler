@@ -48,4 +48,13 @@ Control #15 · ADR-020. The Supabase free tier has no backups or point-in-time r
 ## Verified
 - 2026-12-01, locally on Postgres 16: dump as `backup_reader` → restore test (4/4 tables match, audit-log ID counter carried over) → `age` round trip byte-identical, no readable names in the encrypted file. Both restore methods (`--disable-triggers` and `session_replication_role=replica`) restored identical counts.
 - Negative tests: `backup_reader` refused for insert, update, delete, create table, `auth.users`, `private` functions and `book_session`. Restore test correctly **failed** on a wrong row count and on a truncated dump.
-- Pending: first live GitHub Actions run + decrypt drill.
+- **Live, 2026-12-01:** GitHub Actions run #2 green (dump, 4/4 restore PASS, encrypt, 35-day artifact). Decrypt drill on the laptop: artifact unzipped, `age -d` with the offline key produced a file starting `PGDMP` (valid pg_dump); decrypted copy deleted.
+
+## Rotating the backup password
+Do it in one PowerShell session so the password never has to be retyped or re-copied, and **don't screenshot the SQL Editor until it's cleared**:
+1. Generate 40 random letters+digits into `$p` and put `alter role backup_reader with login password '$p';` on the clipboard. Run it in the SQL Editor, then clear the editor immediately.
+2. Put `postgresql://backup_reader.<ref>:$p@<pooler-host>:5432/postgres?sslmode=require` on the clipboard → update the GitHub secret `BACKUP_DB_URL`.
+3. Put `$p` alone on the clipboard → update the password manager entry.
+4. `$p=$null; Set-Clipboard -Value ' '; Clear-Host`.
+5. Run the workflow by hand to confirm.
+Rule: commands from documentation go into PowerShell; only what PowerShell copies goes into Supabase, GitHub or the password manager (copying a command replaces the clipboard).

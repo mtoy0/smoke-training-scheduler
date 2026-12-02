@@ -12,6 +12,16 @@ set -euo pipefail
 OUT="$1"
 : "${BACKUP_DB_URL:?set BACKUP_DB_URL (backup_reader connection string)}"
 TABLES=(profiles sessions bookings audit_log)
+
+# Guard: check the connection string's shape BEFORE any tool sees it.
+# pg_dump echoes a malformed string in its error message, and GitHub only
+# masks a secret when the whole value matches, so a mangled secret could
+# print its password into the (eventually public) log. Never echo it here.
+if [[ ! "$BACKUP_DB_URL" =~ ^postgres(ql)?://backup_reader\.[a-z0-9]+:[A-Za-z0-9]+@[A-Za-z0-9.-]+:[0-9]+/[A-Za-z0-9_]+(\?[A-Za-z0-9=\&_-]*)?$ ]]; then
+  echo "BACKUP_DB_URL is not a valid backup_reader connection string (value not shown)." >&2
+  echo "Expected: postgresql://backup_reader.<project-ref>:<letters+digits password>@<host>:<port>/<db>?sslmode=require" >&2
+  exit 1
+fi
 mkdir -p "$OUT"
 
 table_args=()

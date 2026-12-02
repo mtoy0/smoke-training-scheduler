@@ -241,8 +241,21 @@ One entry per work session: what was done, problems hit, what was learned. This 
 - Verified locally on real Postgres 16: dump → restore (4/4 tables, ID counter preserved) → age round trip; restore test fails on a wrong count and a truncated dump; backup role refused for every write, `auth.users`, `private` functions and booking. Both restore methods (test and Supabase-style `session_replication_role=replica`) give identical counts
 - **Found and fixed:** `TRUNCATE` bypassed the audit log's append-only row trigger. Added a statement-level block + test; mutation test confirms (25/26 without it). Suites now 25 + 45 + 26
 
+- **Live backup setup:** pushed both migrations (live tests 25 + 45 + 26), `backup_reader` password from Windows' CSPRNG, age key pair (classic X25519; private key in the password manager and a user-only file outside the repo), GitHub secret `BACKUP_DB_URL` + variables `BACKUP_AGE_RECIPIENT`, `PG_MAJOR=17`. Committed as `848911f`
+- **Run #2 green**; decrypt drill produced a valid `PGDMP` file (then deleted). Control #15 ✅
+
+**Problems / fixes (backup setup)**
+- First `age-keygen` made a post-quantum key (2,000-char public key, too long for the password-manager note, possibly unsupported by the runner's `age`) and the secret key appeared in a screenshot. Deleted it before any use and made a classic key with `-pq=false`
+- The password manager saved the whole `alter role ...` SQL line as the "password", so run #1's connection string was malformed. `pg_dump` echoed it in its error, and GitHub's masking didn't catch it (it only masks exact secret values), exposing the password in the log. **Response:** deleted the run (and its log), rotated the password, added a shape check in `dump.sh` that fails without echoing (also rejects any non-`backup_reader` login)
+- During rotation the password was exposed twice more in screenshots of the SQL Editor (once after a chat command overwrote the clipboard). Rotated each time; final rotation done with no screenshots until the editor was cleared. Documented a rotation procedure in the runbook
+- Remote tools can't write to `.github/workflows/`; the workflow file was downloaded and placed by hand, verified by SHA-256 hash
+
+**Learned**
+- Secret masking in CI logs is best-effort: it hides exact matches, not fragments of a malformed value. Validate secrets' shape before tools can echo them
+- Screenshots are a leak path: clear any screen showing a secret before capturing it; rotate when in doubt (cheap with a scripted procedure)
+- Treat the clipboard as shared state: copying a new command silently replaces what was there
+
 **Next**
-- Live backup setup: set `backup_reader` password, GitHub secret/variables, first run, decrypt drill
 - Booking rate limit (#13), uptime/error alerts (#14), booking rate limit (#13), OWASP ZAP scan (#16)
 - Email: SPF/DKIM/DMARC + sending provider for confirmations, resets and receipts
 
