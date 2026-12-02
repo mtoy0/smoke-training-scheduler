@@ -23,6 +23,7 @@ async function AccountDetails() {
   // Checks the session with Supabase Auth, enforces two-step login for
   // trainer/operator, and reads the profile (RLS: own row only).
   const { user, profile, mfa } = await requireUser("/account");
+  const isStaff = profile?.role === "trainer" || profile?.role === "operator";
 
   return (
     <>
@@ -31,19 +32,23 @@ async function AccountDetails() {
       <h1 className="font-display text-5xl leading-none tracking-wide">
         Welcome, <span className="text-ember">{profile?.full_name ?? "fighter"}</span>
       </h1>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-zinc-500">Email</dt>
-        <dd>{user.email}</dd>
-        <dt className="text-zinc-500">Role</dt>
-        <dd>{profile?.role ?? "unknown"}</dd>
-        <dt className="text-zinc-500">Two-step login</dt>
-        <dd>
-          {mfa.hasFactor ? "On" : "Off"}{" "}
-          <Link href="/account/security" className="text-zinc-400 underline-offset-4 hover:text-white hover:underline">
-            {mfa.hasFactor ? "(manage)" : "(turn on)"}
-          </Link>
-        </dd>
-      </dl>
+      {/* Clients see only their name. Staff keep the details below because
+          they must use two-step login and may need to manage it. */}
+      {isStaff && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-zinc-500">Email</dt>
+          <dd>{user.email}</dd>
+          <dt className="text-zinc-500">Role</dt>
+          <dd>{profile?.role ?? "unknown"}</dd>
+          <dt className="text-zinc-500">Two-step login</dt>
+          <dd>
+            {mfa.hasFactor ? "On" : "Off"}{" "}
+            <Link href="/account/security" className="text-zinc-400 underline-offset-4 hover:text-white hover:underline">
+              {mfa.hasFactor ? "(manage)" : "(turn on)"}
+            </Link>
+          </dd>
+        </dl>
+      )}
       <form action={signOut}>
         <button
           type="submit"
