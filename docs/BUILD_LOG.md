@@ -297,6 +297,22 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-12-01 (late) — Post-launch wrap-up and trainer prep
+**Done**
+- Full project report written (Docs artifact) and saved as [PROJECT_REPORT.md](PROJECT_REPORT.md)
+- Account page: clients now see only "Welcome, [name]" + Sign out (no role, no two-step row). Trainer/operator still see email, role and two-step status because they must use it. Pushed live
+- Confirmed the home-screen app already works (manifest + icon; opens to Dashboard for the trainer, Book for clients)
+- Decisions: payments start as a **Cash App button** ($Cashtag + prices, trainer still marks paid); Stripe only if the trainer wants it later. Alerts: **trainer push notifications** for new bookings/cancellations; no automatic client reminders (trainer texts clients himself). Roadmap updated
+- Wrote [TRAINER_ONBOARDING.md](TRAINER_ONBOARDING.md): on-site signup → check query → promote-to-trainer SQL (only promotes a confirmed client account) → forced authenticator setup → home screen. Undo query included
+
+**Next (meeting with the trainer, Friday)**
+- Bring: laptop signed in to Supabase + your authenticator. Get from him: authenticator app on his phone, business Gmail (he creates it, 2-step on), his $Cashtag (personal or business account), prices (private / group per person or flat / by length), pay-before or pay-after
+- Agree: lost-phone reset process (verify in person/call), short written domain + service agreement
+- Before Friday: run the onboarding check query on your own email to confirm it works
+- After Friday: Cash App button, trainer push alerts, business email (SMTP, receipts #18/#20)
+
+---
+
 ## YYYY-MM-DD — Phase N: title
 **Done**
 -

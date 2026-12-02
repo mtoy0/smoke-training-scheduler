@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/mfa";
 import { gymLocalToUtc } from "@/lib/time";
 import { bookingErrorMessage } from "@/lib/booking-errors";
+import { normalizeCashtag } from "@/lib/cashapp";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -196,4 +197,25 @@ export async function trainerEditBooking(_prev: ActionState, formData: FormData)
   revalidatePath("/book");
   revalidatePath("/bookings");
   return { ok: true, message: "Saved." };
+}
+
+// Where clients are sent to pay (ADR-025). The database only lets a
+// two-step-verified trainer change it, checks the format, and audits it.
+export async function setCashtag(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await trainer();
+  const tag = normalizeCashtag(String(formData.get("cashtag") ?? ""));
+  if (tag === undefined) {
+    return { ok: false, message: "That doesn't look like a $Cashtag. Use letters and numbers only, like $name123." };
+  }
+  const { data, error } = await supabase
+    .from("business_settings")
+    .update({ cashapp_tag: tag })
+    .eq("id", true)
+    .select("cashapp_tag");
+  if (error || !data || data.length !== 1) {
+    return { ok: false, message: "Couldn't save. Sign out and back in with your 2-step code, then try again." };
+  }
+  revalidatePath("/trainer");
+  revalidatePath("/bookings");
+  return { ok: true, message: tag ? `Saved. Clients now see "Pay with Cash App" (${tag}).` : "Removed. Clients now see pay at the session only." };
 }

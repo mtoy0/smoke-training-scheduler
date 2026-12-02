@@ -18,6 +18,7 @@ Eight phases (0–7). Each phase ends with a security check before moving on. Co
 - After **Phase 7**, it's production-grade and ready to show on the resume.
 
 **After launch**
-- Payments: Stripe with Cash App Pay, or Cash App for Business only (see ADR-007)
+- Payments, step 1 (with the trainer's setup): Cash App button with his $Cashtag and prices; trainer still marks bookings paid. Step 2, only if he wants it later: Stripe checkout (cards + Cash App Pay), which adds the app's first server-side secret and a webhook (see ADR-007)
+- Trainer push notifications: alerts on the trainer's home-screen app for new bookings and cancellations (service worker + Web Push; needs VAPID keys, opt-in on his phone; messages carry time and slot type only). No client reminders for now: the trainer texts clients himself
 - Session packs
-- Text reminders
+- Client email reminders or text reminders: not planned (decided 2026-12-01); revisit only if no-shows become a problem

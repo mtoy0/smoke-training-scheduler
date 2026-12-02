@@ -6,6 +6,7 @@ import { AppNav } from "@/components/app-nav";
 import { requireUser } from "@/lib/mfa";
 import { formatSlot, requestNow, TWELVE_HOURS_MS } from "@/lib/time";
 import { CancelButton } from "./cancel-button";
+import { cashAppUrl } from "@/lib/cashapp";
 
 export const metadata: Metadata = { title: "My bookings | The Smoke Training" };
 
@@ -46,6 +47,8 @@ async function MyBookings() {
     .order("created_at", { ascending: false })
     .limit(50);
   const rows = (data ?? []) as unknown as Row[];
+  const { data: settings } = await supabase.from("business_settings").select("cashapp_tag").maybeSingle();
+  const payUrl = cashAppUrl(settings?.cashapp_tag as string | null | undefined);
   const now = requestNow();
   const upcoming = rows.filter((r) => r.session && new Date(r.session.starts_at).getTime() > now && r.status === "booked");
   const past = rows.filter((r) => !upcoming.includes(r));
@@ -77,6 +80,19 @@ async function MyBookings() {
                   {" · "}
                   {r.payment_status === "unpaid" ? "Pay at the session" : "Paid"}
                 </div>
+                {r.payment_status === "unpaid" && payUrl && (
+                  <div className="flex flex-col gap-1">
+                    <a
+                      href={payUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="self-start rounded-md bg-[#00d64f] px-4 py-2 text-sm font-semibold text-black transition hover:brightness-110"
+                    >
+                      Pay with Cash App
+                    </a>
+                    <span className="text-xs text-zinc-500">Put your name in the Cash App note. Or just pay at the session.</span>
+                  </div>
+                )}
                 <CancelButton bookingId={r.id} canCancel={canCancel} />
               </div>
             );

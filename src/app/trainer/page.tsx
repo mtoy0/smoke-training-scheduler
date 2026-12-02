@@ -8,6 +8,7 @@ import { formatSlot, GYM_TZ, requestNow } from "@/lib/time";
 import { PostSlotForm } from "./post-slot-form";
 import { cancelSlot, updateBooking } from "./actions";
 import { TrainerBookingForm } from "./booking-form";
+import { CashAppForm } from "./cashapp-form";
 
 export const metadata: Metadata = { title: "Trainer dashboard | The Smoke Training" };
 
@@ -58,6 +59,8 @@ async function Dashboard() {
     .order("starts_at")
     .limit(100);
   const slots = (data ?? []) as unknown as Slot[];
+  const { data: settings } = await supabase.from("business_settings").select("cashapp_tag").maybeSingle();
+  const cashtag = (settings?.cashapp_tag as string | null | undefined) ?? null;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: GYM_TZ }).format(new Date(now));
 
   return (
@@ -70,6 +73,15 @@ async function Dashboard() {
           <h2 className="mb-4 font-display text-2xl tracking-wide">Post open slots</h2>
           <PostSlotForm today={today} />
         </div>
+
+        <details className="rounded-lg border border-white/10 bg-black/70 p-5">
+          <summary className="cursor-pointer font-display text-2xl tracking-wide">
+            Payments <span className="font-sans text-sm text-zinc-400">· Cash App {cashtag ?? "off"}</span>
+          </summary>
+          <div className="mt-4">
+            <CashAppForm current={cashtag} />
+          </div>
+        </details>
 
         <h2 className="font-display text-3xl tracking-wide">Upcoming</h2>
         {slots.length === 0 && <p className="text-zinc-400">No upcoming slots. Post one above.</p>}

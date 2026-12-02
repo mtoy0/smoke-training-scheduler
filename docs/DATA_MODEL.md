@@ -95,6 +95,14 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 - Trigger `enforce_booking_limits` on `bookings` (insert, status change): per client 5 new bookings/hour, 8 upcoming active, 5 cancellations/24 h. 2-step-verified trainer and trainer-made (no-account) bookings exempt.
 - **Proof:** `supabase/tests/rate_limit_tests.sql`, expect 13/13 PASS.
 
+## Business settings: Cash App link (ADR-025)
+- **`business_settings`**: one row (`id` is always `true`). `cashapp_tag` (nullable; `$` + 1–20 letters/digits with at least one letter), `updated_at`.
+- **Read:** any signed-in user (clients need it for the "Pay with Cash App" button). Logged out: nothing.
+- **Change:** `cashapp_tag` only, by the trainer with a 2-step-verified (`aal2`) session. No insert or delete for any API role.
+- **Audited:** every change writes `settings.cashapp_changed` with old and new `$Cashtag` (the business's public handle, not client data).
+- Not in the weekly backup (re-enter it after a restore).
+- **Proof:** `supabase/tests/settings_tests.sql`, expect 24/24 PASS.
+
 ## Backups (Phase 6, ADR-020)
 - Role **`backup_reader`**: SELECT on `profiles`, `sessions`, `bookings`, `audit_log` through read-all RLS policies scoped to that role. Nothing else. Password set manually, never in Git.
 - Weekly encrypted data-only dump with an automatic restore test; see [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md).
