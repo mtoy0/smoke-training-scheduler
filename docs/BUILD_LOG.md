@@ -313,6 +313,20 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-12-02 — Cash App pay button (ADR-025)
+**Done**
+- Migration `20261202090000_cashapp_setting.sql`: one-row `business_settings` with `cashapp_tag`; readable by signed-in users, changeable only by the 2-step-verified trainer, format-checked, every change audited (old → new)
+- My bookings: "Pay with Cash App" button on unpaid upcoming bookings (opens `cash.app/<$Cashtag>`, asks for name in the note; paying in person still works). Dashboard: Payments section to change or turn off the $Cashtag. Audit page label added
+- The real $Cashtag is set in SQL after deploy, not in the public repo
+- New `supabase/tests/settings_tests.sql` (24 checks). Local: 25 + 45 + 26 + 13 + 24 all pass. Mutation test: 7 deliberate breaks; the first run missed "insert permission granted" (the single-row rule hid it), so a direct privilege check was added and now catches it
+- Pushed and set live; `settings_tests.sql` **24/24 PASS** on the live database. Tested the button on a phone
+
+**Learned**
+- A setting that decides where money goes is a high-value target: treat it like a role change (2-step only, audited, validated in the database)
+- A test can pass for the wrong reason: the insert test passed because of the one-row constraint, not because inserts were blocked. Check the permission itself
+
+---
+
 ## YYYY-MM-DD — Phase N: title
 **Done**
 -
