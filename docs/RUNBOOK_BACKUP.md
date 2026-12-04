@@ -14,7 +14,7 @@ Control #15 · ADR-020. The Supabase free tier has no backups or point-in-time r
 
 **Why it's safe to keep on GitHub:** only the public key is in GitHub. The private key never leaves the operator, so GitHub (or anyone, once the repo is public) can't read a backup. Logs print only PASS/FAIL, never data or row counts.
 
-**Least privilege:** `backup_reader` can SELECT four tables and nothing else: no writes, no `auth` schema, no `private` functions, no booking. Its password lives only in Supabase and in one GitHub Actions secret.
+**Least privilege:** `backup_reader` can SELECT five tables (`profiles`, `locations`, `sessions`, `bookings`, `audit_log`) and nothing else: no writes, no `auth` schema, no `private` functions, no booking. Its password lives only in Supabase and in one GitHub Actions secret.
 
 ## One-time setup
 1. **Postgres version:** in the Supabase SQL Editor, run `select version();` and note the major number (e.g. 17).
@@ -26,7 +26,7 @@ Control #15 · ADR-020. The Supabase free tier has no backups or point-in-time r
    - Secret `BACKUP_DB_URL` = the connection string from step 3
    - Variable `BACKUP_AGE_RECIPIENT` = the `age1...` public key
    - Variable `PG_MAJOR` = the number from step 1
-6. **First run:** Actions → *Weekly encrypted backup* → **Run workflow**. It must finish green with four `PASS` lines.
+6. **First run:** Actions → *Weekly encrypted backup* → **Run workflow**. It must finish green with five `PASS` lines (four before gym locations were added, 2026-12-04).
 7. **Decrypt drill:** download the artifact, unzip it, then
    `age -d -i $HOME\smoke-backup-key.txt -o test.dump smoke-backup-YYYY-MM-DD.dump.age`
    It should produce `test.dump` without errors. Delete `test.dump` afterward (it holds client names).
@@ -35,9 +35,9 @@ Control #15 · ADR-020. The Supabase free tier has no backups or point-in-time r
 1. **Stop the bleeding first:** if a bad change caused the loss, fix or roll it back before restoring.
 2. **Pick the backup** from before the incident (Actions → run → Artifacts). Decrypt as in step 7.
 3. **Rehearse** into a second (free) Supabase project if time allows: push the migrations there, then do step 4 against it.
-4. **Restore into Supabase** as `postgres` (Session pooler connection). Empty only the three tables being restored, in one statement: `truncate public.bookings, public.sessions, public.profiles;` (never `audit_log`, which can't be truncated by design). Then:
+4. **Restore into Supabase** as `postgres` (Session pooler connection). Empty only the four tables being restored, in one statement: `truncate public.bookings, public.sessions, public.locations, public.profiles;` (never `audit_log`, which can't be truncated by design). Then:
    ```
-   pg_restore --data-only --no-owner --table=profiles --table=sessions --table=bookings -f restore.sql backup.dump
+   pg_restore --data-only --no-owner --table=profiles --table=locations --table=sessions --table=bookings -f restore.sql backup.dump
    ```
    Then, with `PGOPTIONS='-c session_replication_role=replica'` set, run `restore.sql` with `psql`. Replica mode skips triggers and foreign-key checks during the load, so restored rows aren't re-audited or rejected for missing `auth.users`.
 5. **Verify:** row counts, a few known bookings, run `rls_tests.sql`, `booking_tests.sql`, `audit_tests.sql`.
@@ -48,6 +48,7 @@ Control #15 · ADR-020. The Supabase free tier has no backups or point-in-time r
 ## Verified
 - 2026-12-01, locally on Postgres 16: dump as `backup_reader` → restore test (4/4 tables match, audit-log ID counter carried over) → `age` round trip byte-identical, no readable names in the encrypted file. Both restore methods (`--disable-triggers` and `session_replication_role=replica`) restored identical counts.
 - Negative tests: `backup_reader` refused for insert, update, delete, create table, `auth.users`, `private` functions and `book_session`. Restore test correctly **failed** on a wrong row count and on a truncated dump.
+- 2026-12-04, locally on Postgres 16 after adding `locations` (ADR-026): dump as `backup_reader` → restore test **5/5 PASS**; a restored slot still points at its gym.
 - **Live, 2026-12-01:** GitHub Actions run #2 green (dump, 4/4 restore PASS, encrypt, 35-day artifact). Decrypt drill on the laptop: artifact unzipped, `age -d` with the offline key produced a file starting `PGDMP` (valid pg_dump); decrypted copy deleted.
 
 ## Rotating the backup password

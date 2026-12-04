@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/mfa";
 import { gymLocalToUtc } from "@/lib/time";
 import { bookingErrorMessage } from "@/lib/booking-errors";
 import { normalizeCashtag } from "@/lib/cashapp";
+import { cleanGymAddress, cleanGymName } from "@/lib/locations";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -31,7 +32,9 @@ export async function postSlots(_prev: ActionState, formData: FormData): Promise
   const minutes = Number(formData.get("minutes") ?? 60);
   const capacity = Number(formData.get("capacity") ?? 4);
   const isGroup = formData.get("type") === "group";
+  const locationId = String(formData.get("location_id") ?? "");
 
+  if (!UUID.test(locationId)) return { ok: false, message: "Pick a gym." };
   if (dates.length === 0 || times.length === 0) return { ok: false, message: "Pick at least one day and one time." };
   if (dates.length * times.length > MAX_BATCH) {
     return { ok: false, message: `That's too many at once (max ${MAX_BATCH}). Pick fewer days or times.` };
@@ -40,6 +43,10 @@ export async function postSlots(_prev: ActionState, formData: FormData): Promise
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 20) {
     return { ok: false, message: "Max people must be 1 to 20." };
   }
+
+  // Friendly check only; the database also rejects an inactive gym.
+  const { data: gym } = await supabase.from("locations").select("name, active").eq("id", locationId).maybeSingle();
+  if (!gym?.active) return { ok: false, message: "That gym isn't on your active list. Pick another." };
 
   const now = Date.now();
   let skippedPast = 0;
@@ -65,6 +72,7 @@ export async function postSlots(_prev: ActionState, formData: FormData): Promise
   }
 
   // Existing scheduled slots in the same range, to avoid double-booking him.
+  // Checked across ALL gyms: he can't be at two gyms at once.
   const { data: existing } = await supabase
     .from("sessions")
     .select("starts_at, ends_at")
@@ -74,7 +82,14 @@ export async function postSlots(_prev: ActionState, formData: FormData): Promise
   const taken = (existing ?? []).map((e) => ({ s: new Date(e.starts_at).getTime(), e: new Date(e.ends_at).getTime() }));
 
   let skippedOverlap = 0;
-  const rows: { starts_at: string; ends_at: string; capacity: number; is_group: boolean; created_by: string }[] = [];
+  const rows: {
+    starts_at: string;
+    ends_at: string;
+    capacity: number;
+    is_group: boolean;
+    created_by: string;
+    location_id: string;
+  }[] = [];
   for (const w of wanted) {
     const s = w.start.getTime();
     const e = w.end.getTime();
@@ -89,6 +104,7 @@ export async function postSlots(_prev: ActionState, formData: FormData): Promise
       capacity,
       is_group: isGroup,
       created_by: user.id,
+      location_id: locationId,
     });
   }
 
@@ -107,7 +123,7 @@ export async function postSlots(_prev: ActionState, formData: FormData): Promise
     ok: rows.length > 0,
     message:
       rows.length > 0
-        ? `Posted ${rows.length} ${rows.length === 1 ? "slot" : "slots"}.${notes.length ? " " + notes.join(", ") + "." : ""}`
+        ? `Posted ${rows.length} ${rows.length === 1 ? "slot" : "slots"} at ${gym.name}.${notes.length ? " " + notes.join(", ") + "." : ""}`
         : `Nothing posted: ${notes.join(", ")}.`,
   };
 }
@@ -218,4 +234,79 @@ export async function setCashtag(_prev: ActionState, formData: FormData): Promis
   revalidatePath("/trainer");
   revalidatePath("/bookings");
   return { ok: true, message: tag ? `Saved. Clients now see "Pay with Cash App" (${tag}).` : "Removed. Clients now see pay at the session only." };
+}
+
+// ---------- Gym locations (ADR-026) ----------------------------------------
+// Only a two-step-verified trainer can add or change gyms (RLS); every
+// change is audited in the database. Gyms are deactivated, never deleted,
+// so past slots keep showing where they were.
+
+export async function addGym(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await trainer();
+  const name = cleanGymName(String(formData.get("name") ?? ""));
+  const address = cleanGymAddress(String(formData.get("address") ?? ""));
+  if (!name) return { ok: false, message: "Enter the gym's name (up to 60 characters)." };
+  if (address === undefined) return { ok: false, message: "Address is too long (max 200 characters)." };
+
+  const { error } = await supabase.from("locations").insert({ name, address });
+  if (error) {
+    return {
+      ok: false,
+      message: error.code === "23505" ? `You already have a gym called "${name}".` : "Couldn't add the gym. Try again.",
+    };
+  }
+  revalidatePath("/trainer");
+  return { ok: true, message: `Added ${name}.` };
+}
+
+export async function updateGym(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await trainer();
+  const id = String(formData.get("location_id") ?? "");
+  const name = cleanGymName(String(formData.get("name") ?? ""));
+  const address = cleanGymAddress(String(formData.get("address") ?? ""));
+  if (!UUID.test(id)) return { ok: false, message: "Invalid request." };
+  if (!name) return { ok: false, message: "Enter the gym's name (up to 60 characters)." };
+  if (address === undefined) return { ok: false, message: "Address is too long (max 200 characters)." };
+
+  const { data, error } = await supabase.from("locations").update({ name, address }).eq("id", id).select("id");
+  if (error || !data || data.length !== 1) {
+    return {
+      ok: false,
+      message: error?.code === "23505" ? `You already have a gym called "${name}".` : "Couldn't save. Try again.",
+    };
+  }
+  revalidatePath("/trainer");
+  revalidatePath("/book");
+  revalidatePath("/bookings");
+  return { ok: true, message: "Saved." };
+}
+
+export async function setGymActive(formData: FormData): Promise<void> {
+  const { supabase } = await trainer();
+  const id = String(formData.get("location_id") ?? "");
+  const active = formData.get("active") === "true";
+  if (!UUID.test(id)) return;
+  await supabase.from("locations").update({ active }).eq("id", id);
+  revalidatePath("/trainer");
+}
+
+// Move one slot to another gym. The database rejects inactive gyms.
+export async function moveSlot(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await trainer();
+  const sessionId = String(formData.get("session_id") ?? "");
+  const locationId = String(formData.get("location_id") ?? "");
+  if (!UUID.test(sessionId) || !UUID.test(locationId)) return { ok: false, message: "Pick a gym." };
+
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ location_id: locationId })
+    .eq("id", sessionId)
+    .select("id");
+  if (error || !data || data.length !== 1) {
+    return { ok: false, message: error ? bookingErrorMessage(error.message) : "Couldn't move the slot. Try again." };
+  }
+  revalidatePath("/trainer");
+  revalidatePath("/book");
+  revalidatePath("/bookings");
+  return { ok: true, message: "Moved. Text anyone already booked so they go to the right gym." };
 }

@@ -327,6 +327,28 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-12-04 — Gym locations (ADR-026)
+**Done**
+- Migration `20261204100000_gym_locations.sql`: `locations` table (trainer-managed, deactivate instead of delete), `sessions.location_id`, active-gym check, audit for gym changes and slot moves, gym fields in `list_open_slots()`, read access for `backup_reader`
+- Dashboard: **Gyms** section (add, rename, address, stop using), gym step first in "Post open slots" (auto-picked if there's only one), gym shown on each slot with **Move to** another gym, filter Upcoming by gym. Audit page labels added
+- Book page: gym on every slot, **All gyms / Gym A / Gym B** filter, directions link when an address is set. My bookings: gym + Directions on upcoming, gym on past
+- Backup: `dump.sh` now dumps `locations` too (without it, a restore would leave slots pointing at missing gyms, since the restore loads with triggers and FK checks off)
+- New `supabase/tests/location_tests.sql` (33 checks). Local Postgres 16: 25 + 45 + 26 + 13 + 24 + 33 all pass. Mutation test: 8 deliberate breaks (no active check, open insert, open update, no move audit, case-sensitive names, delete granted, logged-out read, no backup grant), all caught
+- `tsc`, `eslint` and `next build` clean. Local dump → restore test 5/5 PASS
+
+**Problems / fixes**
+- First test run had one FAIL ("admin can't delete a gym that has slots"): the test had already moved that gym's only slot to the other gym, so the delete was correctly allowed. Fixed the test to target the gym that still had slots
+- A dump during testing failed with `permission denied for table locations`: the database was still the one from the "no backup grant" mutation. Rebuilt from the real migrations and it passed; also showed the backup really depends on that grant
+
+**Learned**
+- A new table that other rows point to must be added to the backup the same day, or restores silently lose it (FK checks are off during restore)
+- Check a failing test's own setup before changing the code under test
+
+**Next**
+- `npx supabase db push --remote`, run `location_tests.sql` live, push code, add both gyms on the Dashboard, set a gym on any slots already posted
+
+---
+
 ## YYYY-MM-DD — Phase N: title
 **Done**
 -

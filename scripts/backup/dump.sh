@@ -11,7 +11,7 @@ set -euo pipefail
 
 OUT="$1"
 : "${BACKUP_DB_URL:?set BACKUP_DB_URL (backup_reader connection string)}"
-TABLES=(profiles sessions bookings audit_log)
+TABLES=(profiles locations sessions bookings audit_log)
 
 # Guard: check the connection string's shape BEFORE any tool sees it.
 # pg_dump echoes a malformed string in its error message, and GitHub only

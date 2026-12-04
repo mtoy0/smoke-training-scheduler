@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/mfa";
 import { formatSlot, requestNow, TWELVE_HOURS_MS } from "@/lib/time";
 import { CancelButton } from "./cancel-button";
 import { cashAppUrl } from "@/lib/cashapp";
+import { mapsUrl } from "@/lib/locations";
 
 export const metadata: Metadata = { title: "My bookings | The Smoke Training" };
 
@@ -27,7 +28,7 @@ type Row = {
   party_size: number;
   guest_names: string[];
   payment_status: string;
-  session: { starts_at: string; ends_at: string } | null;
+  session: { starts_at: string; ends_at: string; location: { name: string; address: string | null } | null } | null;
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -42,7 +43,7 @@ async function MyBookings() {
   // RLS returns only this user's bookings; the filter is just for clarity.
   const { data } = await supabase
     .from("bookings")
-    .select("id, status, party_size, guest_names, payment_status, session:sessions(starts_at, ends_at)")
+    .select("id, status, party_size, guest_names, payment_status, session:sessions(starts_at, ends_at, location:locations(name, address))")
     .eq("client_id", user.id)
     .order("created_at", { ascending: false })
     .limit(50);
@@ -69,11 +70,26 @@ async function MyBookings() {
           .map((r) => {
             const { day, time } = formatSlot(r.session!.starts_at, r.session!.ends_at);
             const canCancel = new Date(r.session!.starts_at).getTime() - now >= TWELVE_HOURS_MS;
+            const gym = r.session!.location;
+            const directions = mapsUrl(gym?.address);
             return (
               <div key={r.id} className="flex flex-col gap-3 rounded-lg border border-white/10 bg-black/70 p-5">
                 <div>
                   <div className="font-display text-2xl tracking-wide">{day}</div>
                   <div className="text-sm text-zinc-300">{time}</div>
+                  {gym && (
+                    <div className="text-sm text-zinc-400">
+                      {gym.name}
+                      {directions && (
+                        <>
+                          {" · "}
+                          <a href={directions} target="_blank" rel="noopener noreferrer" className="text-ember underline-offset-4 hover:underline">
+                            Directions
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="text-sm text-zinc-300">
                   {r.party_size === 1 ? "Just you" : `You + ${r.guest_names.join(", ")}`}
@@ -104,6 +120,7 @@ async function MyBookings() {
               {past.map((r) => (
                 <li key={r.id}>
                   {r.session ? formatSlot(r.session.starts_at, r.session.ends_at).day : "Removed slot"} ·{" "}
+                  {r.session?.location ? `${r.session.location.name} · ` : ""}
                   {STATUS_LABEL[r.status] ?? r.status}
                 </li>
               ))}

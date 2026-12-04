@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { postSlots, type ActionState } from "./actions";
+import type { Gym } from "@/lib/locations";
 
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 5); // 5 AM .. 9 PM
 const LENGTHS = [30, 45, 60, 90];
@@ -30,7 +31,7 @@ const chip = (on: boolean) =>
     on ? "border-ember bg-ember/25 text-white" : "border-white/15 bg-black/40 text-zinc-300 hover:border-white/40"
   }`;
 
-export function PostSlotForm({ today }: { today: string }) {
+export function PostSlotForm({ today, gyms }: { today: string; gyms: Gym[] }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(postSlots, null);
   const days = useMemo(() => nextDays(today, 21), [today]);
   const [selDays, setSelDays] = useState<string[]>([]);
@@ -40,11 +41,14 @@ export function PostSlotForm({ today }: { today: string }) {
   const [minutes, setMinutes] = useState(60);
   const [type, setType] = useState<"private" | "group">("private");
   const [capacity, setCapacity] = useState(4);
+  // One gym: pick it automatically. Two or more: he chooses each time.
+  const [gymId, setGymId] = useState<string>(gyms.length === 1 ? gyms[0].id : "");
 
   const toggle = (list: string[], set: (v: string[]) => void, v: string) =>
     set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   const count = selDays.length * times.length;
+  const gymPicked = gyms.some((g) => g.id === gymId);
   const allTimes = [...HOURS.map((h) => `${String(h).padStart(2, "0")}:00`), ...customTimes].sort();
 
   return (
@@ -54,9 +58,25 @@ export function PostSlotForm({ today }: { today: string }) {
       <input type="hidden" name="minutes" value={minutes} />
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="capacity" value={capacity} />
+      <input type="hidden" name="location_id" value={gymId} />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm text-zinc-300">1. Days <span className="text-zinc-500">(tap all that apply)</span></legend>
+        <legend className="mb-2 text-sm text-zinc-300">1. Gym</legend>
+        {gyms.length === 0 ? (
+          <p className="text-sm text-amber-200">Add your gyms under &quot;Gyms&quot; below first.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {gyms.map((g) => (
+              <button key={g.id} type="button" onClick={() => setGymId(g.id)} aria-pressed={gymId === g.id} className={chip(gymId === g.id)}>
+                {g.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm text-zinc-300">2. Days <span className="text-zinc-500">(tap all that apply)</span></legend>
         <div className="grid grid-cols-7 gap-1.5">
           {days.map((d) => (
             <button
@@ -75,7 +95,7 @@ export function PostSlotForm({ today }: { today: string }) {
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm text-zinc-300">2. Start times</legend>
+        <legend className="mb-2 text-sm text-zinc-300">3. Start times</legend>
         <div className="flex flex-wrap gap-1.5">
           {allTimes.map((t) => (
             <button
@@ -116,7 +136,7 @@ export function PostSlotForm({ today }: { today: string }) {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <fieldset>
-          <legend className="mb-2 text-sm text-zinc-300">3. Length</legend>
+          <legend className="mb-2 text-sm text-zinc-300">4. Length</legend>
           <div className="flex flex-wrap gap-1.5">
             {LENGTHS.map((m) => (
               <button key={m} type="button" onClick={() => setMinutes(m)} aria-pressed={minutes === m} className={chip(minutes === m)}>
@@ -127,7 +147,7 @@ export function PostSlotForm({ today }: { today: string }) {
         </fieldset>
 
         <fieldset>
-          <legend className="mb-2 text-sm text-zinc-300">4. Type</legend>
+          <legend className="mb-2 text-sm text-zinc-300">5. Type</legend>
           <div className="flex gap-1.5">
             <button type="button" onClick={() => setType("private")} aria-pressed={type === "private"} className={chip(type === "private")}>
               Private
@@ -139,7 +159,7 @@ export function PostSlotForm({ today }: { today: string }) {
         </fieldset>
 
         <fieldset>
-          <legend className="mb-2 text-sm text-zinc-300">5. Max people</legend>
+          <legend className="mb-2 text-sm text-zinc-300">6. Max people</legend>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setCapacity(Math.max(1, capacity - 1))} className={chip(false)} aria-label="Fewer">–</button>
             <span className="w-8 text-center font-display text-2xl">{capacity}</span>
@@ -162,10 +182,16 @@ export function PostSlotForm({ today }: { today: string }) {
 
       <button
         type="submit"
-        disabled={pending || count === 0}
+        disabled={pending || count === 0 || !gymPicked}
         className="rounded-md bg-ember px-4 py-3 font-display text-xl tracking-widest text-white transition hover:bg-ember-bright disabled:opacity-40"
       >
-        {pending ? "Posting…" : count === 0 ? "Pick days and times" : `Post ${count} ${count === 1 ? "slot" : "slots"}`}
+        {pending
+          ? "Posting…"
+          : !gymPicked
+            ? "Pick a gym"
+            : count === 0
+              ? "Pick days and times"
+              : `Post ${count} ${count === 1 ? "slot" : "slots"} at ${gyms.find((g) => g.id === gymId)?.name}`}
       </button>
     </form>
   );

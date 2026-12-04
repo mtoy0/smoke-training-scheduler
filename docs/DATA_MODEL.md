@@ -103,8 +103,18 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 - Not in the weekly backup (re-enter it after a restore).
 - **Proof:** `supabase/tests/settings_tests.sql`, expect 24/24 PASS.
 
+## Gym locations (ADR-026)
+- **`locations`**: `id`, `name` (1–60 chars, trimmed, unique ignoring capitals), `address` (optional, up to 200 chars, for a directions link), `active`, `created_at`.
+- **`sessions.location_id`** → `locations`, `on delete restrict`. Nullable only for slots posted before gyms existed; the app requires a gym for new slots.
+- **Read:** any signed-in user (clients need gym names to pick a slot; inactive gyms stay readable so booking history still shows them). Logged out: nothing.
+- **Change:** add, rename, set address, deactivate, by the trainer with a 2-step-verified (`aal2`) session only. No delete for any API role.
+- **Rule:** a new slot, or a slot moved to another gym, must use an **active** gym (trigger, `location_inactive`). Slots already at a gym that's later deactivated keep it.
+- **`list_open_slots()`** now also returns `location_id`, `location_name`, `location_address`.
+- **Audited:** `location.created`, `location.updated` (old → new name, address, active) and `session.updated` with `location_id` old → new.
+- **Proof:** `supabase/tests/location_tests.sql`, expect 33/33 PASS.
+
 ## Backups (Phase 6, ADR-020)
-- Role **`backup_reader`**: SELECT on `profiles`, `sessions`, `bookings`, `audit_log` through read-all RLS policies scoped to that role. Nothing else. Password set manually, never in Git.
+- Role **`backup_reader`**: SELECT on `profiles`, `locations`, `sessions`, `bookings`, `audit_log` through read-all RLS policies scoped to that role. Nothing else. Password set manually, never in Git.
 - Weekly encrypted data-only dump with an automatic restore test; see [RUNBOOK_BACKUP.md](RUNBOOK_BACKUP.md).
 
 ## Who can do what (Phase 3, ADR-014)

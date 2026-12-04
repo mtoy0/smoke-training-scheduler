@@ -16,6 +16,7 @@ const MESSAGES: Record<string, string> = {
   not_cancellable: "That booking can't be cancelled.",
   too_late_to_cancel: "It's less than 12 hours before your session. Contact the trainer to cancel.",
   too_many_upcoming: "You already have 8 upcoming sessions booked. Cancel one or text the trainer to add more.",
+  location_inactive: "That gym isn't on the active list. Pick another gym.",
   rate_limited: "Too many changes in a short time. Please wait a bit and try again, or text the trainer.",
 };
 

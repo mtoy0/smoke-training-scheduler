@@ -180,3 +180,13 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - The real `$Cashtag` isn't in the migration (public repo); it's set after deploy.
   - No amount is filled in until the trainer sets prices.
 - **Consequences:** The site can't confirm a Cash App payment; marking paid stays manual. Proven by `supabase/tests/settings_tests.sql` (24 checks), mutation-tested with 7 deliberate breaks (role check without `aal2`, open policy, no format check, no audit, logged-out read, no single-row rule, insert granted), all caught. Stripe remains an option (ROADMAP).
+
+## ADR-026: Gym locations on slots
+- **Context:** The trainer works out of two MMA gyms. Slots had no location, so clients couldn't tell where a session was.
+- **Decision:** A `locations` table the trainer manages from the Dashboard (name, optional address), and `sessions.location_id` (migration `20261204100000`).
+  - **The trainer picks the gym per slot** when posting (one gym = picked automatically) and can move a slot to another gym. Clients see the gym on every open slot, can filter by gym, and get a Google Maps directions link when an address is set. My bookings shows the gym too.
+  - **The gym list is editable, not hard-coded,** so a third gym needs no code change. Gyms are **deactivated, never deleted**, so past slots and bookings keep showing where they were.
+  - **Database rules:** a new or moved slot must point at an active gym (`location_inactive`); names are unique ignoring capitals and trimmed; only a 2-step-verified trainer can add or change gyms; no delete for any API role; every gym change and slot move is audited with old and new values (gym names are business info, not client data).
+  - **Overlap check stays across all gyms:** he can't be at two gyms at once.
+  - Directions links are built only from the stored address, URL-encoded, always to `google.com/maps`.
+- **Consequences:** `location_id` is nullable so slots posted before this stay valid ("No gym set"; the trainer can set one). The weekly backup now dumps five tables, including `locations`. Moving a slot doesn't notify booked clients yet (no email/SMS); the app reminds the trainer to text them. Proven by `supabase/tests/location_tests.sql` (33 checks), mutation-tested with 8 deliberate breaks, all caught.

@@ -9,15 +9,21 @@ import { PostSlotForm } from "./post-slot-form";
 import { cancelSlot, updateBooking } from "./actions";
 import { TrainerBookingForm } from "./booking-form";
 import { CashAppForm } from "./cashapp-form";
+import { GymsForm } from "./gyms-form";
+import { MoveSlotForm } from "./move-slot-form";
+import type { Gym } from "@/lib/locations";
+import { GymFilter, parseGymParam } from "@/components/gym-filter";
 
 export const metadata: Metadata = { title: "Trainer dashboard | The Smoke Training" };
 
-export default function TrainerPage() {
+// searchParams is read inside <Suspense> (Cache Components won't prerender
+// a page that reads it at the top level; see DEV_SETUP).
+export default function TrainerPage({ searchParams }: PageProps<"/trainer">) {
   return (
     <main className="flex flex-1 flex-col items-center gap-6 px-5 pb-12 pt-10">
       <NeonSign size="sm" />
       <Suspense fallback={<p className="text-zinc-400">Loading dashboard…</p>}>
-        <Dashboard />
+        <Dashboard searchParams={searchParams} />
       </Suspense>
     </main>
   );
@@ -39,20 +45,24 @@ type Slot = {
   ends_at: string;
   capacity: number;
   is_group: boolean;
+  location_id: string | null;
+  location: { name: string } | null;
   bookings: Booking[];
 };
 
-async function Dashboard() {
+async function Dashboard({ searchParams }: Pick<PageProps<"/trainer">, "searchParams">) {
   // requireUser enforces two-step login for trainers; RLS enforces it again.
   const { supabase, profile } = await requireUser("/trainer");
   if (profile?.role !== "trainer") redirect("/account");
+
+  const gymFilter = parseGymParam((await searchParams).gym);
 
   const now = requestNow();
   const from = new Date(now - 24 * 60 * 60 * 1000).toISOString();
   const { data } = await supabase
     .from("sessions")
     .select(
-      "id, starts_at, ends_at, capacity, is_group, bookings(id, client_id, booker_name, status, party_size, guest_names, payment_status, client:profiles(full_name, phone))",
+      "id, starts_at, ends_at, capacity, is_group, location_id, location:locations(name), bookings(id, client_id, booker_name, status, party_size, guest_names, payment_status, client:profiles(full_name, phone))",
     )
     .eq("status", "scheduled")
     .gte("starts_at", from)
@@ -61,6 +71,12 @@ async function Dashboard() {
   const slots = (data ?? []) as unknown as Slot[];
   const { data: settings } = await supabase.from("business_settings").select("cashapp_tag").maybeSingle();
   const cashtag = (settings?.cashapp_tag as string | null | undefined) ?? null;
+  const { data: gymRows } = await supabase.from("locations").select("id, name, address, active").order("name");
+  const gyms = (gymRows ?? []) as Gym[];
+  const activeGyms = gyms.filter((g) => g.active);
+  // Filter the Upcoming list by gym (?gym=<id>).
+  const showGym = activeGyms.length > 1 ? gymFilter : undefined;
+  const shown = showGym ? slots.filter((s) => s.location_id === showGym) : slots;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: GYM_TZ }).format(new Date(now));
 
   return (
@@ -71,8 +87,17 @@ async function Dashboard() {
 
         <div className="rounded-lg border border-white/10 bg-black/70 p-5">
           <h2 className="mb-4 font-display text-2xl tracking-wide">Post open slots</h2>
-          <PostSlotForm today={today} />
+          <PostSlotForm today={today} gyms={activeGyms} />
         </div>
+
+        <details className="rounded-lg border border-white/10 bg-black/70 p-5" open={gyms.length === 0}>
+          <summary className="cursor-pointer font-display text-2xl tracking-wide">
+            Gyms <span className="font-sans text-sm text-zinc-400">· {activeGyms.length} active</span>
+          </summary>
+          <div className="mt-4">
+            <GymsForm gyms={gyms} />
+          </div>
+        </details>
 
         <details className="rounded-lg border border-white/10 bg-black/70 p-5">
           <summary className="cursor-pointer font-display text-2xl tracking-wide">
@@ -84,8 +109,11 @@ async function Dashboard() {
         </details>
 
         <h2 className="font-display text-3xl tracking-wide">Upcoming</h2>
-        {slots.length === 0 && <p className="text-zinc-400">No upcoming slots. Post one above.</p>}
-        {slots.map((s) => {
+        <GymFilter basePath="/trainer" gyms={activeGyms} current={showGym} />
+        {shown.length === 0 && (
+          <p className="text-zinc-400">{showGym ? "No upcoming slots at this gym." : "No upcoming slots. Post one above."}</p>
+        )}
+        {shown.map((s) => {
           const { day, time } = formatSlot(s.starts_at, s.ends_at);
           const active = s.bookings.filter((b) => b.status !== "cancelled");
           const filled = active.reduce((n, b) => n + b.party_size, 0);
@@ -99,6 +127,7 @@ async function Dashboard() {
                   <div className="text-sm text-zinc-300">
                     {time} · {s.is_group ? "Group" : "Private"} · {filled}/{s.capacity} people
                   </div>
+                  <div className="text-sm text-zinc-400">{s.location?.name ?? "No gym set"}</div>
                 </div>
                 <span
                   className={`rounded-full px-3 py-1 text-xs ${
@@ -172,6 +201,8 @@ async function Dashboard() {
                 </details>
               )}
 
+              <MoveSlotForm sessionId={s.id} currentId={s.location_id} gyms={gyms} />
+
               <form action={cancelSlot}>
                 <input type="hidden" name="session_id" value={s.id} />
                 <button type="submit" className="text-xs text-zinc-500 hover:text-red-300 hover:underline">
@@ -185,3 +216,4 @@ async function Dashboard() {
     </>
   );
 }
+

@@ -39,6 +39,8 @@ const ACTION_LABEL: Record<string, string> = {
   "profile.updated": "Profile edited",
   "profile.role_changed": "Role changed",
   "settings.cashapp_changed": "Cash App $Cashtag changed",
+  "location.created": "Gym added",
+  "location.updated": "Gym changed",
   "retention.purged": "Old names cleared",
 };
 
