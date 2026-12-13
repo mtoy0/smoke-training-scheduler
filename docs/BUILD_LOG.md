@@ -327,6 +327,19 @@ One entry per work session: what was done, problems hit, what was learned. This 
 
 ---
 
+## 2026-12-13 — Venmo and Apple Pay (ADR-027); one gym
+**Done**
+- Trainer decided to train at the south side gym only. No code change: the other gyms are hidden on the Dashboard ("Stop using this gym"), the south side gym has its address, and with one active gym the post form picks it automatically and the client gym filter disappears
+- Migration `20261213100000_venmo_applecash.sql`: `venmo_username` and `applecash_phone` on `business_settings`; trainer (`aal2`) only, format-checked, audited
+- My bookings: "How to pay" on unpaid bookings with Venmo, Cash App and Apple Pay buttons (whichever are on) plus "Cash at the session". Dashboard: one Payments form for all three. Audit page labels added. `cashapp-form.tsx` replaced by `payments-form.tsx`
+- New `supabase/tests/payment_options_tests.sql` (28 checks). Local Postgres 16: 25 + 45 + 26 + 13 + 24 + 33 + 28 all pass. Mutation test: 7 deliberate breaks, all caught. Helper checks (link building, phone and username cleanup) 14/14. `tsc`, `eslint`, `next build` clean
+
+**Learned**
+- Every place money goes gets the same treatment: 2-step to change, checked format, audit trail
+- Apple Pay between people is really Apple Cash in Messages, so the site can only open Messages to the number, not start a payment
+
+---
+
 ## 2026-12-04 — Gym locations (ADR-026)
 **Done**
 - Migration `20261204100000_gym_locations.sql`: `locations` table (trainer-managed, deactivate instead of delete), `sessions.location_id`, active-gym check, audit for gym changes and slot moves, gym fields in `list_open_slots()`, read access for `backup_reader`

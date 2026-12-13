@@ -190,3 +190,14 @@ Format: Context → Decision → Consequences. Add a new ADR for every meaningfu
   - **Overlap check stays across all gyms:** he can't be at two gyms at once.
   - Directions links are built only from the stored address, URL-encoded, always to `google.com/maps`.
 - **Consequences:** `location_id` is nullable so slots posted before this stay valid ("No gym set"; the trainer can set one). The weekly backup now dumps five tables, including `locations`. Moving a slot doesn't notify booked clients yet (no email/SMS); the app reminds the trainer to text them. Proven by `supabase/tests/location_tests.sql` (33 checks), mutation-tested with 8 deliberate breaks, all caught.
+
+## ADR-027: Venmo and Apple Pay payment options
+- **Context:** The trainer also takes Venmo and Apple Pay (Apple Cash), and clients can still pay cash at the session. ADR-025 only offered Cash App.
+- **Decision:** Two more settings on `business_settings` (migration `20261213100000`): `venmo_username` and `applecash_phone`. Unpaid upcoming bookings on My bookings show every option that is turned on, plus "Cash at the session" (always shown):
+  - **Venmo:** button to `https://venmo.com/u/<username>` (Venmo's profile link; opens the app on a phone).
+  - **Apple Pay:** shows the number and an `sms:` link that opens Messages to it; on an iPhone the client taps +, then Apple Cash. Apple Cash only works between iMessage users, so Android clients use another option.
+  - **Cash App:** unchanged.
+  - The trainer edits all three in one Payments form on the Dashboard; a blank box turns that option off. He still marks bookings paid.
+  - **Same protections as the $Cashtag (ADR-025):** only a 2-step-verified trainer can change them, formats are checked in the database and again in the app, every change is audited with old and new values, logged-out visitors can't read them. Links are built only from validated values and only to each service's own domain.
+  - The real handle and number are entered on the Dashboard after deploy, not in the public repo.
+- **Consequences:** The Apple Pay number is visible to every signed-in client; it's the business number clients already text, and the trainer agreed to show it. Payments still aren't confirmed automatically. Proven by `supabase/tests/payment_options_tests.sql` (28 checks), mutation-tested with 7 deliberate breaks (no Venmo format check, loose phone check, no Venmo audit, no Apple Pay audit, logged-out read, update policy without `aal2`, update grant removed), all caught.

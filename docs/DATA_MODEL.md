@@ -102,6 +102,7 @@ where table_schema = 'public' and grantee in ('anon', 'authenticated');
 - **Audited:** every change writes `settings.cashapp_changed` with old and new `$Cashtag` (the business's public handle, not client data).
 - Not in the weekly backup (re-enter it after a restore).
 - **Proof:** `supabase/tests/settings_tests.sql`, expect 24/24 PASS.
+- **Venmo and Apple Pay (ADR-027):** `venmo_username` (nullable; stored without `@`; 5–30 letters, numbers, `-`, `_`) and `applecash_phone` (nullable; 10-digit US number, digits only). Same read/change rules as `cashapp_tag`. Audited as `settings.venmo_changed` and `settings.applecash_changed` (old → new). **Proof:** `supabase/tests/payment_options_tests.sql`, expect 28/28 PASS.
 
 ## Gym locations (ADR-026)
 - **`locations`**: `id`, `name` (1–60 chars, trimmed, unique ignoring capitals), `address` (optional, up to 200 chars, for a directions link), `active`, `created_at`.

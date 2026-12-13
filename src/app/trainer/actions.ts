@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/mfa";
 import { gymLocalToUtc } from "@/lib/time";
 import { bookingErrorMessage } from "@/lib/booking-errors";
 import { normalizeCashtag } from "@/lib/cashapp";
+import { normalizePhone, normalizeVenmo } from "@/lib/payments";
 import { cleanGymAddress, cleanGymName } from "@/lib/locations";
 
 export type ActionState = { ok: boolean; message: string } | null;
@@ -215,25 +216,40 @@ export async function trainerEditBooking(_prev: ActionState, formData: FormData)
   return { ok: true, message: "Saved." };
 }
 
-// Where clients are sent to pay (ADR-025). The database only lets a
-// two-step-verified trainer change it, checks the format, and audits it.
-export async function setCashtag(_prev: ActionState, formData: FormData): Promise<ActionState> {
+// Where clients are sent to pay (ADR-025, ADR-027). The database only lets
+// a two-step-verified trainer change these, checks each format, and audits
+// every change with old and new values.
+export async function setPayments(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await trainer();
-  const tag = normalizeCashtag(String(formData.get("cashtag") ?? ""));
-  if (tag === undefined) {
+  const cashapp = normalizeCashtag(String(formData.get("cashtag") ?? ""));
+  const venmo = normalizeVenmo(String(formData.get("venmo") ?? ""));
+  const phone = normalizePhone(String(formData.get("applecash") ?? ""));
+  if (cashapp === undefined) {
     return { ok: false, message: "That doesn't look like a $Cashtag. Use letters and numbers only, like $name123." };
+  }
+  if (venmo === undefined) {
+    return { ok: false, message: "That doesn't look like a Venmo username. 5–30 letters, numbers, - or _, like @name-123." };
+  }
+  if (phone === undefined) {
+    return { ok: false, message: "Enter a 10-digit US phone number for Apple Pay, like 405-555-0123." };
   }
   const { data, error } = await supabase
     .from("business_settings")
-    .update({ cashapp_tag: tag })
+    .update({ cashapp_tag: cashapp, venmo_username: venmo, applecash_phone: phone })
     .eq("id", true)
-    .select("cashapp_tag");
+    .select("id");
   if (error || !data || data.length !== 1) {
     return { ok: false, message: "Couldn't save. Sign out and back in with your 2-step code, then try again." };
   }
   revalidatePath("/trainer");
   revalidatePath("/bookings");
-  return { ok: true, message: tag ? `Saved. Clients now see "Pay with Cash App" (${tag}).` : "Removed. Clients now see pay at the session only." };
+  const on = [cashapp && "Cash App", venmo && "Venmo", phone && "Apple Pay"].filter(Boolean);
+  return {
+    ok: true,
+    message: on.length
+      ? `Saved. Clients see: ${on.join(", ")}, or cash at the session.`
+      : "Saved. Clients see pay cash at the session only.",
+  };
 }
 
 // ---------- Gym locations (ADR-026) ----------------------------------------

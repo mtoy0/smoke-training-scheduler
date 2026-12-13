@@ -8,7 +8,7 @@ import { formatSlot, GYM_TZ, requestNow } from "@/lib/time";
 import { PostSlotForm } from "./post-slot-form";
 import { cancelSlot, updateBooking } from "./actions";
 import { TrainerBookingForm } from "./booking-form";
-import { CashAppForm } from "./cashapp-form";
+import { PaymentsForm } from "./payments-form";
 import { GymsForm } from "./gyms-form";
 import { MoveSlotForm } from "./move-slot-form";
 import type { Gym } from "@/lib/locations";
@@ -69,8 +69,16 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/trainer">, "searchPa
     .order("starts_at")
     .limit(100);
   const slots = (data ?? []) as unknown as Slot[];
-  const { data: settings } = await supabase.from("business_settings").select("cashapp_tag").maybeSingle();
-  const cashtag = (settings?.cashapp_tag as string | null | undefined) ?? null;
+  const { data: settings } = await supabase
+    .from("business_settings")
+    .select("cashapp_tag, venmo_username, applecash_phone")
+    .maybeSingle();
+  const pay = {
+    cashtag: (settings?.cashapp_tag as string | null | undefined) ?? null,
+    venmo: (settings?.venmo_username as string | null | undefined) ?? null,
+    applecash: (settings?.applecash_phone as string | null | undefined) ?? null,
+  };
+  const payOn = [pay.cashtag && "Cash App", pay.venmo && "Venmo", pay.applecash && "Apple Pay", "Cash"].filter(Boolean);
   const { data: gymRows } = await supabase.from("locations").select("id, name, address, active").order("name");
   const gyms = (gymRows ?? []) as Gym[];
   const activeGyms = gyms.filter((g) => g.active);
@@ -101,10 +109,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/trainer">, "searchPa
 
         <details className="rounded-lg border border-white/10 bg-black/70 p-5">
           <summary className="cursor-pointer font-display text-2xl tracking-wide">
-            Payments <span className="font-sans text-sm text-zinc-400">· Cash App {cashtag ?? "off"}</span>
+            Payments <span className="font-sans text-sm text-zinc-400">· {payOn.join(", ")}</span>
           </summary>
           <div className="mt-4">
-            <CashAppForm current={cashtag} />
+            <PaymentsForm current={pay} />
           </div>
         </details>
 
